@@ -24,6 +24,7 @@ async function bootstrap() {
       else next();
     });
   }
-  await app.listen(Number(process.env.PORT ?? 8080));
+  // Passed through as text: a host may give a socket path here rather than a port number.
+  await app.listen(process.env.PORT || 8080);
 }
 bootstrap();

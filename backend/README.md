@@ -1,7 +1,6 @@
-# Portside backend (NestJS): stage 4 of 5
+# Portside backend (NestJS)
 
-Done: stage 1 (setup, login, roles), stage 2 (masters, stock receiving) and stage 3 (sales, returns, payments, stock adjustments, expenses, cash and bank, settings) and stage 4 (reports, ledgers, dashboard, search, attachments).
-Not yet ported: the sample data. Still to do (stage 5): comparison with the Java version and the deployment guide.
+Ported from the Java version: everything except its sample data. See [../DEPLOY.md](../DEPLOY.md) for hosting.
 
 Uploaded documents are saved in `backend/attachments`. Set `ATTACHMENTS_DIR` to a folder outside the app when deploying, and back it up with the database.
 
@@ -13,3 +12,5 @@ Uploaded documents are saved in `backend/attachments`. Set `ATTACHMENTS_DIR` to 
 
 ## Test
 Run the server against a test database, then: `SEED_PASSWORD=... node --test --test-concurrency=1 test/*.test.js`
+
+`test/compare-java.js` compares this app with the Java version; its usage is at the top of the file.

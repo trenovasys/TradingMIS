@@ -46,6 +46,7 @@ export async function netProfitTrend(db: EntityManager, p: Params) {
     from mis_journal_line l join mis_journal j on j.id = l.journal_id join mis_head h on h.code = l.head_code
     where j.journal_date between ? and ? group by month order by month`, range(p));
   for (const r of rows) {
+    Object.assign(r, { y: Number(r.month.slice(0, 4)), m: Number(r.month.slice(5)) });
     r.gross_profit = n(r.income).minus(n(r.cost));
     r.net_profit = r.gross_profit.minus(n(r.expenses)).plus(n(r.other_income));
   }

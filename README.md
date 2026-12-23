@@ -20,6 +20,10 @@ This is a port of the Java (Spring Boot) application to NestJS. The sections bel
 | Reports, ledgers, dashboard, global search, attachments | Ported |
 | Sample data | Not ported yet |
 
+## Deploy
+
+See [DEPLOY.md](DEPLOY.md) for Hostinger, including how to move data from the Java version.
+
 ## Run it
 
 Needs Node.js 22 and a MySQL (or MariaDB) database.
@@ -39,7 +43,7 @@ cd ../frontend && npm run dev
 ```
 
 Settings are listed in `backend/.env.example`. Keep `.env` out of Git. `DB_SYNC=true` creates the tables, so use it
-only for a new, empty database. On start-up the backend adds units, the Lahore warehouse, accounting heads, a cash and
+only for a new, empty database, never for one made by the Java version. On start-up the backend adds units, the Lahore warehouse, accounting heads, a cash and
 a bank account, a walk-in customer and the expense categories.
 
 First-run logins: `owner`, `accountant`, `sales`, `storekeeper`, `importdesk`. Their password is the

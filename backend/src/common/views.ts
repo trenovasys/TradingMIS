@@ -68,30 +68,43 @@ const saleLineView = (l: SaleLine) => ({
   lineTotal: Number(l.lineTotal), unitCost: Number(l.unitCost), returnedBaseQty: Number(l.returnedBaseQty),
 });
 
-export const saleView = (s: Sale) => ({
+// Java repeats the parent record (without its own lines) inside every line.
+const saleFields = (s: Sale) => ({
   id: Number(s.id), invoiceNo: s.invoiceNo, saleDate: s.saleDate, type: s.type, customer: customerView(s.customer),
   grossAmount: Number(s.grossAmount), discountTotal: Number(s.discountTotal), taxTotal: Number(s.taxTotal),
   total: Number(s.total), paidAtSale: Number(s.paidAtSale), paidAmount: Number(s.paidAmount),
   returnedAmount: Number(s.returnedAmount), cogsTotal: Number(s.cogsTotal), returnedNet: Number(s.returnedNet),
   returnedCogs: Number(s.returnedCogs), paymentMethod: s.paymentMethod, account: s.account && accountView(s.account),
   remarks: s.remarks, createdBy: s.createdBy, createdAt: localDateTime(s.createdAt),
-  lines: [...s.lines].sort(byId).map(saleLineView),
   outstanding: Number(s.total.minus(s.paidAmount).minus(s.returnedAmount)),
   profit: Number(s.grossAmount.minus(s.discountTotal).minus(s.returnedNet).minus(s.cogsTotal.minus(s.returnedCogs))),
 });
 
-export const returnView = (r: SaleReturn) => ({
+export const saleView = (s: Sale) => {
+  const sale = saleFields(s);
+  return { ...sale, lines: [...s.lines].sort(byId).map((l) => ({ ...saleLineView(l), sale })) };
+};
+
+const returnFields = (r: SaleReturn) => ({
   id: Number(r.id), returnNo: r.returnNo, returnDate: r.returnDate, sale: saleView(r.sale),
   customer: customerView(r.customer), netAmount: Number(r.netAmount), taxAmount: Number(r.taxAmount),
   total: Number(r.total), cogsTotal: Number(r.cogsTotal), refundAmount: Number(r.refundAmount),
   refundAccount: r.refundAccount && accountView(r.refundAccount), notes: r.notes, createdBy: r.createdBy,
   createdAt: localDateTime(r.createdAt),
-  lines: [...r.lines].sort(byId).map((l) => ({
-    id: Number(l.id), saleLine: saleLineView(l.saleLine), product: productView(l.product),
-    batch: batchView(l.batch, l.batch.shipment), qty: Number(l.qty), baseQty: Number(l.baseQty),
-    netAmount: Number(l.netAmount), taxAmount: Number(l.taxAmount), total: Number(l.total), unitCost: Number(l.unitCost),
-  })),
 });
+
+export const returnView = (r: SaleReturn) => {
+  const saleReturn = returnFields(r);
+  const sale = saleFields(r.sale);
+  return {
+    ...saleReturn,
+    lines: [...r.lines].sort(byId).map((l) => ({
+      id: Number(l.id), saleReturn, saleLine: { ...saleLineView(l.saleLine), sale }, product: productView(l.product),
+      batch: batchView(l.batch, l.batch.shipment), qty: Number(l.qty), baseQty: Number(l.baseQty),
+      netAmount: Number(l.netAmount), taxAmount: Number(l.taxAmount), total: Number(l.total), unitCost: Number(l.unitCost),
+    })),
+  };
+};
 
 const paymentFields = (p: Receipt | SupplierPayment) => ({
   id: Number(p.id), amount: Number(p.amount), method: p.method, account: accountView(p.account),
@@ -118,7 +131,7 @@ export const categoryView = (c: ExpenseCategory) => ({
 export const expenseView = (e: Expense) => ({
   id: Number(e.id), expenseNo: e.expenseNo, expenseDate: e.expenseDate, nature: e.nature,
   category: categoryView(e.category), amount: Number(e.amount), account: accountView(e.account), method: e.method,
-  shipment: e.shipment && shipmentFields(e.shipment), description: e.description, createdBy: e.createdBy,
+  shipment: e.shipment && shipmentView(e.shipment), description: e.description, createdBy: e.createdBy,
   createdAt: localDateTime(e.createdAt),
 });
 

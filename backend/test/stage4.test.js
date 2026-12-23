@@ -132,7 +132,7 @@ test('reports, ledgers and dashboard agree with each other', async () => {
   close(home.totalPayables, (await report('payables')).totals.balance, 'payables');
   // As in Java, cash flow leaves out account opening balances dated inside the period.
   const openings = (await ok('GET', '/accounts')).reduce((sum, a) => sum + Number(a.account.openingBalance ?? 0), 0);
-  close(home.cashBalance + home.bankBalance, (await report('cash-flow', '?from=2000-01-01')).totals.closing + openings, 'cash and bank');
+  close(home.cashBalance + home.bankBalance, (await report('cash-flow', '?from=2000-01-01&to=2999-12-31')).totals.closing + openings, 'cash and bank');
   const today = home.salesTrend.at(-1);
   assert.strictEqual(home.salesTrend.length, 14);
   close(home.todaySales, today.sales, 'today in the trend');

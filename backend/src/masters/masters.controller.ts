@@ -19,7 +19,7 @@ export class MastersController {
 
   @Get('units')
   async units() {
-    return (await this.db.manager.find(Unit, { order: { id: 'ASC' } })).map(unitView);
+    return (await this.db.manager.find(Unit, { order: { name: 'ASC' } })).map(unitView);
   }
 
   @Post('units') @HttpCode(200) @CanEdit('products')

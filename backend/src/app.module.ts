@@ -6,6 +6,7 @@ import { AuthController } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { Public } from './auth/decorators';
 import { required } from './config';
+import { refuseToSyncJavaTables } from './database-guard';
 import { AccountingService } from './accounting/accounting.service';
 import { MastersController } from './masters/masters.controller';
 import { MastersService } from './masters/masters.service';
@@ -41,6 +42,15 @@ import { ReportsService } from './reports/reports.service';
 import { SeedService } from './users/seed.service';
 import { AppUser } from './users/user.entity';
 
+interface DbField { type: string; length: number; buffer(): Buffer | null }
+
+/** The Java version stored yes/no columns as BIT(1), which would otherwise arrive as bytes and always read as "yes". */
+function readBits(field: DbField, next: () => unknown) {
+  if (field.type !== 'BIT' || field.length !== 1) return next();
+  const bytes = field.buffer();
+  return bytes && bytes[0] === 1;
+}
+
 @Controller('health')
 class HealthController {
   @Public() @Get()
@@ -59,22 +69,35 @@ const entities = [
 @Module({
   imports: [
     TypeOrmModule.forRootAsync({
-      useFactory: () => ({
-        type: 'mysql' as const,
-        host: process.env.DB_HOST ?? 'localhost',
-        port: Number(process.env.DB_PORT ?? 3306),
-        database: required('DB_NAME'),
-        username: required('DB_USER'),
-        password: required('DB_PASSWORD'),
-        entities: [AppUser, ...entities],
-        synchronize: process.env.DB_SYNC === 'true',
-      }),
+      useFactory: async () => {
+        // "||" rather than "??": a hosting panel may hand over a setting that is present but empty.
+        const db = {
+          host: process.env.DB_HOST || '127.0.0.1',
+          port: Number(process.env.DB_PORT || 3306),
+          database: required('DB_NAME'),
+          password: required('DB_PASSWORD'),
+        };
+        const username = required('DB_USER');
+        const synchronize = process.env.DB_SYNC === 'true';
+        if (synchronize) await refuseToSyncJavaTables({ ...db, user: username });
+        return {
+          type: 'mysql' as const,
+          ...db,
+          username,
+          entities: [AppUser, ...entities],
+          synchronize,
+          extra: { typeCast: readBits },
+          // As the Java version did: moments are stored in UTC, and plain dates stay plain text.
+          timezone: 'Z',
+          dateStrings: ['DATE'],
+        };
+      },
     }),
     TypeOrmModule.forFeature([AppUser]),
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: required('JWT_SECRET', 32),
-        signOptions: { expiresIn: Number(process.env.JWT_EXPIRATION_MINUTES ?? 480) * 60 },
+        signOptions: { expiresIn: Number(process.env.JWT_EXPIRATION_MINUTES || 480) * 60 },
       }),
     }),
   ],

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
@@ -27,6 +27,7 @@ export class AttachmentsService implements OnModuleInit {
 
   async onModuleInit() {
     await mkdir(this.root, { recursive: true });
+    new Logger('Attachments').log(`Uploaded documents are kept in ${this.root}`);
   }
 
   private owner(ownerType: unknown, ownerId: unknown) {

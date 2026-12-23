@@ -24,6 +24,7 @@ export async function monthlySales(db: EntityManager, p: Params) {
       sum(s.cogs_total - s.returned_cogs) as cogs,
       sum(s.gross_amount - s.discount_total - s.returned_net - (s.cogs_total - s.returned_cogs)) as profit
     from mis_sale s where ${RANGE} group by month order by month`, range(p));
+  for (const r of rows) Object.assign(r, { y: Number(r.month.slice(0, 4)), m: Number(r.month.slice(5)) });
   return report('monthly-sales', 'Monthly sales', period(p), [text('month', 'Month'), int('invoices', 'Invoices'),
     money('gross', 'Gross'), money('discount', 'Discount'), money('returns', 'Returns'), money('net_sales', 'Net sales'),
     money('tax', 'Tax'), money('cogs', 'Cost'), money('profit', 'Profit')], rows,

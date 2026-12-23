@@ -3,12 +3,13 @@ import { Between, DataSource, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { CanEdit, CanView, Roles, Username } from '../auth/decorators';
 import { date, oneOf } from '../common/input';
 import { categoryView, expenseView } from '../common/views';
+import { SHIPMENT_RELATIONS } from '../receiving/shipments.service';
 import { Role } from '../users/user.entity';
 import { Expense, ExpenseCategory, NATURES } from './entities';
 import { ExpensesService } from './expenses.service';
 
 export const EXPENSE_RELATIONS = {
-  category: true, account: true, shipment: { supplier: true, warehouse: true },
+  category: true, account: true, shipment: SHIPMENT_RELATIONS,
 } as const;
 
 @Controller()
