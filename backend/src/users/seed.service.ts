@@ -3,7 +3,11 @@ import * as bcrypt from 'bcryptjs';
 import { DataSource, EntityManager } from 'typeorm';
 import { AccountingService, Heads } from '../accounting/accounting.service';
 import { AppSetting, HeadType } from '../accounting/entities';
+import { CashAccount } from '../cash/entities';
+import { CashService } from '../cash/cash.service';
 import { today } from '../common/dates';
+import { ExpenseCategory } from '../expenses/entities';
+import { ExpensesService } from '../expenses/expenses.service';
 import { required } from '../config';
 import { Customer, Unit, Warehouse } from '../masters/entities';
 import { AppUser, Role } from './user.entity';
@@ -31,7 +35,12 @@ const HEADS: [string, string, HeadType][] = [
 /** First-run data. Safe to run on every start: it only adds what is missing. */
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
-  constructor(private readonly db: DataSource, private readonly accounting: AccountingService) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly accounting: AccountingService,
+    private readonly cash: CashService,
+    private readonly expenses: ExpensesService,
+  ) {}
 
   onApplicationBootstrap() {
     return this.db.transaction(async (tx) => {
@@ -43,6 +52,20 @@ export class SeedService implements OnApplicationBootstrap {
       for (const [code, name, type] of HEADS) await this.accounting.ensureHead(tx, code, name, type);
       if (!(await tx.existsBy(Customer, { walkIn: true }))) {
         await tx.save(Object.assign(new Customer(), { code: 'WALKIN', name: 'Walk-in Customer', walkIn: true, creditDays: 0 }));
+      }
+      if (!(await tx.count(CashAccount))) {
+        await this.cash.saveAccountIn(tx, null, { name: 'Cash in Hand', type: 'CASH' });
+        await this.cash.saveAccountIn(tx, null, { name: 'Main Bank Account', type: 'BANK' });
+      }
+      if (!(await tx.count(ExpenseCategory))) {
+        for (const name of ['Warehouse expenses', 'Salaries', 'Electricity', 'Rent', 'Transport', 'Packing',
+          'Loading / unloading', 'Office expenses', 'Repairs', 'Commission', 'Bank charges', 'Other expenses']) {
+          await this.expenses.addCategory(tx, name, 'OPERATING');
+        }
+        for (const name of ['Customs duty', 'Port & clearing charges', 'Freight / shipping', 'Other shipment payment',
+          'Capital / non-operating payment']) {
+          await this.expenses.addCategory(tx, name, 'NON_OPERATING');
+        }
       }
       if (!(await tx.existsBy(AppSetting, { settingKey: 'books.startDate' }))) {
         await tx.insert(AppSetting, { settingKey: 'books.startDate', settingValue: today() });

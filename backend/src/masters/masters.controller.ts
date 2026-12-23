@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { LedgerService } from '../accounting/ledger.service';
 import { CanEdit, CanView } from '../auth/decorators';
 import { Decimal, ZERO } from '../common/decimal';
 import { customerView, productView, supplierView, unitView, warehouseView } from '../common/views';
@@ -13,6 +14,7 @@ export class MastersController {
     private readonly db: DataSource,
     private readonly masters: MastersService,
     private readonly stock: StockService,
+    private readonly ledger: LedgerService,
   ) {}
 
   @Get('units')
@@ -75,11 +77,11 @@ export class MastersController {
     return productView(await this.masters.saveProduct(String(id), body));
   }
 
-  // Stage 3 must add sales, receipts, returns and adjustments to this balance (see Java LedgerService).
   @Get('customers') @CanView('customers', 'sales')
   async customers() {
     const customers = await this.db.manager.find(Customer, { order: { id: 'ASC' } });
-    return customers.map((c) => ({ customer: customerView(c), balance: Number(c.openingBalance) }));
+    const balances = await this.ledger.customerBalances(this.db.manager);
+    return customers.map((c) => ({ customer: customerView(c), balance: Number(balances.get(c.id) ?? 0) }));
   }
 
   @Post('customers') @HttpCode(200) @CanEdit('customers')
@@ -92,16 +94,11 @@ export class MastersController {
     return customerView(await this.masters.saveCustomer(String(id), body));
   }
 
-  // Stage 3 must subtract supplier payments and add adjustments (see Java LedgerService).
   @Get('suppliers') @CanView('suppliers', 'receiving')
   async suppliers() {
-    const rows: { supplier_id: string; payable: string }[] = await this.db.query(
-      'select supplier_id, sum(payable_amount) as payable from mis_shipment group by supplier_id');
-    const payable = new Map(rows.map((r) => [String(r.supplier_id), r.payable]));
+    const balances = await this.ledger.supplierBalances(this.db.manager);
     const suppliers = await this.db.manager.find(Supplier, { order: { id: 'ASC' } });
-    return suppliers.map((s) => ({
-      supplier: supplierView(s), balance: Number(s.openingBalance.plus(payable.get(s.id) ?? 0)),
-    }));
+    return suppliers.map((s) => ({ supplier: supplierView(s), balance: Number(balances.get(s.id) ?? 0) }));
   }
 
   @Get('suppliers/:id') @CanView('suppliers')

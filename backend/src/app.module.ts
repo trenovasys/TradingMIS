@@ -12,7 +12,24 @@ import { MastersService } from './masters/masters.service';
 import { ShipmentsController } from './receiving/shipments.controller';
 import { ShipmentsService } from './receiving/shipments.service';
 import { StockService } from './stock/stock.service';
+import { LedgerService } from './accounting/ledger.service';
+import { CashController } from './cash/cash.controller';
+import { CashService } from './cash/cash.service';
+import { ExpensesController } from './expenses/expenses.controller';
+import { ExpensesService } from './expenses/expenses.service';
+import { PaymentsController } from './payments/payments.controller';
+import { PaymentsService } from './payments/payments.service';
+import { ReturnsService } from './sales/returns.service';
+import { SalesController } from './sales/sales.controller';
+import { SalesService } from './sales/sales.service';
+import { SettingsController } from './settings/settings.controller';
+import { AdjustmentsController } from './stock/adjustments.controller';
+import { AdjustmentsService } from './stock/adjustments.service';
 import * as accounting from './accounting/entities';
+import * as cash from './cash/entities';
+import * as expenses from './expenses/entities';
+import * as payments from './payments/entities';
+import * as sales from './sales/entities';
 import * as masters from './masters/entities';
 import * as stock from './stock/entities';
 import { SeedService } from './users/seed.service';
@@ -28,6 +45,8 @@ const entities = [
   masters.Unit, masters.Warehouse, masters.Product, masters.ProductUnit, masters.Customer, masters.Supplier,
   accounting.AccountHead, accounting.Journal, accounting.JournalLine, accounting.DocSequence, accounting.AppSetting,
   stock.Shipment, stock.Batch, stock.StockMovement,
+  sales.Sale, sales.SaleLine, sales.SaleReturn, sales.SaleReturnLine, cash.CashAccount, cash.CashVoucher,
+  payments.Receipt, payments.SupplierPayment, payments.PartyAdjustment, expenses.ExpenseCategory, expenses.Expense,
 ];
 
 @Module({
@@ -52,9 +71,11 @@ const entities = [
       }),
     }),
   ],
-  controllers: [AuthController, HealthController, MastersController, ShipmentsController],
+  controllers: [AuthController, HealthController, MastersController, ShipmentsController, SalesController, PaymentsController,
+    ExpensesController, CashController, AdjustmentsController, SettingsController],
   providers: [
     SeedService, AccountingService, StockService, MastersService, ShipmentsService,
+    LedgerService, CashService, SalesService, ReturnsService, PaymentsService, ExpensesService, AdjustmentsService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

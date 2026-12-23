@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CanEdit, CanView, Username } from '../auth/decorators';
-import { batchView, shipmentView } from '../common/views';
+import { batchView, expenseView, shipmentView } from '../common/views';
+import { Expense } from '../expenses/entities';
+import { EXPENSE_RELATIONS } from '../expenses/expenses.controller';
 import { Shipment } from '../stock/entities';
 import { StockService } from '../stock/stock.service';
 import { SHIPMENT_RELATIONS, ShipmentsService } from './shipments.service';
@@ -32,7 +34,9 @@ export class ShipmentsController {
       batches: shipment.batches
         .sort((a, b) => Number(a.id) - Number(b.id))
         .map((b) => ({ batch: batchView(b, shipment), onHand: Number(onHand.get(b.id) ?? 0) })),
-      payments: [], // expenses linked to the shipment arrive with stage 3
+      payments: (await this.db.manager.find(Expense, {
+        where: { shipment: { id: shipment.id } }, relations: EXPENSE_RELATIONS, order: { id: 'ASC' },
+      })).map(expenseView),
     };
   }
 

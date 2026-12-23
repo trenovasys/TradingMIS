@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Decimal, ZERO } from '../common/decimal';
-import { bad } from '../common/errors';
+import { bad, conflict } from '../common/errors';
 import { Product, Unit, Warehouse } from '../masters/entities';
 import { Batch, MovementType, StockMovement } from './entities';
 
@@ -29,7 +29,7 @@ export class StockService {
     const onHand = await this.onHandByBatch(db, 'product', productId);
     const batches = await db.find(Batch, {
       where: { product: { id: productId } },
-      relations: { shipment: true },
+      relations: { product: true, shipment: { warehouse: true } },
       order: { shipment: { arrivalDate: 'ASC' }, id: 'ASC' },
     });
     return batches
@@ -37,11 +37,39 @@ export class StockService {
       .filter((a) => a.available.gt(0));
   }
 
+  /** Splits [baseQty] across the oldest batches (FIFO) unless one batch is chosen. [taken] tracks earlier lines. */
+  async allocate(tx: EntityManager, product: Product, baseQty: Decimal, batchId: string | null, taken: Map<string, Decimal>) {
+    const available = (await this.availableBatches(tx, product.id))
+      .map((a) => ({ batch: a.batch, qty: a.available.minus(taken.get(a.batch.id) ?? ZERO) }))
+      .filter((a) => a.qty.gt(0));
+    const unit = product.baseUnit.name;
+    const parts: { batch: Batch; qty: Decimal }[] = [];
+    if (batchId) {
+      const chosen = available.find((a) => a.batch.id === batchId);
+      if (!chosen) throw conflict(`Batch has no stock left for ${product.sku}`);
+      if (chosen.qty.lt(baseQty)) throw conflict(`Only ${chosen.qty} ${unit} left in batch ${chosen.batch.batchNo}`);
+      parts.push({ batch: chosen.batch, qty: baseQty });
+    } else {
+      let remaining = baseQty;
+      for (const a of available) {
+        if (remaining.lte(0)) break;
+        const take = Decimal.min(a.qty, remaining);
+        parts.push({ batch: a.batch, qty: take });
+        remaining = remaining.minus(take);
+      }
+      if (remaining.gt(0)) {
+        throw conflict(`Insufficient stock for ${product.sku} - ${product.name}: requested ${baseQty}, available ${baseQty.minus(remaining)} ${unit}`);
+      }
+    }
+    for (const p of parts) taken.set(p.batch.id, (taken.get(p.batch.id) ?? ZERO).plus(p.qty));
+    return parts;
+  }
+
   async record(tx: EntityManager, m: {
     date: string; batch: Batch; warehouse: Warehouse; type: MovementType; qty: Decimal;
     refType: string; refNo: string; reason: string; username: string;
   }) {
-    await tx.save(tx.create(StockMovement, {
+    return tx.save(tx.create(StockMovement, {
       moveDate: m.date, product: m.batch.product, batch: m.batch, warehouse: m.warehouse, type: m.type, qty: m.qty,
       unitCost: m.batch.unitCost, refType: m.refType, refNo: m.refNo, reason: m.reason,
       createdBy: m.username, createdAt: new Date(),
