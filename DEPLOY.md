@@ -17,11 +17,11 @@ Set the build settings by hand:
 
 | Setting | Value |
 |---|---|
-| Framework preset | Other |
+| Framework preset | Express (NestJS runs on it) |
 | Root directory | `/` |
 | Node.js version | 22 |
 | Package manager | npm |
-| Build command | `npm run build` |
+| Build command | None: `npm install` builds the app |
 | Output directory | leave empty |
 | Entry file | `backend/dist/main.js` |
 
