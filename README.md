@@ -17,7 +17,7 @@ This is a port of the Java (Spring Boot) application to NestJS. The sections bel
 | Login and roles | Ported |
 | Products, customers, suppliers, stock receiving | Ported |
 | Sales, returns, payments, stock adjustments, expenses, cash and bank, settings | Ported |
-| Reports, ledgers, dashboard, global search, attachments | Not ported yet |
+| Reports, ledgers, dashboard, global search, attachments | Ported |
 | Sample data | Not ported yet |
 
 ## Run it

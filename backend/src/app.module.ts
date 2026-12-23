@@ -32,6 +32,12 @@ import * as payments from './payments/entities';
 import * as sales from './sales/entities';
 import * as masters from './masters/entities';
 import * as stock from './stock/entities';
+import { Attachment } from './insights/attachment.entity';
+import { AttachmentsService } from './insights/attachments.service';
+import { DashboardService } from './insights/dashboard.service';
+import { InsightsController } from './insights/insights.controller';
+import { SearchService } from './insights/search.service';
+import { ReportsService } from './reports/reports.service';
 import { SeedService } from './users/seed.service';
 import { AppUser } from './users/user.entity';
 
@@ -47,6 +53,7 @@ const entities = [
   stock.Shipment, stock.Batch, stock.StockMovement,
   sales.Sale, sales.SaleLine, sales.SaleReturn, sales.SaleReturnLine, cash.CashAccount, cash.CashVoucher,
   payments.Receipt, payments.SupplierPayment, payments.PartyAdjustment, expenses.ExpenseCategory, expenses.Expense,
+  Attachment,
 ];
 
 @Module({
@@ -72,10 +79,12 @@ const entities = [
     }),
   ],
   controllers: [AuthController, HealthController, MastersController, ShipmentsController, SalesController, PaymentsController,
-    ExpensesController, CashController, AdjustmentsController, SettingsController],
+    ExpensesController, CashController, AdjustmentsController, SettingsController,
+    InsightsController],
   providers: [
     SeedService, AccountingService, StockService, MastersService, ShipmentsService,
     LedgerService, CashService, SalesService, ReturnsService, PaymentsService, ExpensesService, AdjustmentsService,
+    DashboardService, ReportsService, SearchService, AttachmentsService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })
