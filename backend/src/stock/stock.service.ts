@@ -16,17 +16,18 @@ export class StockService {
   }
 
   /** Base-unit stock per batch, for a shipment or a product. */
-  async onHandByBatch(db: EntityManager, by: 'shipment' | 'product', id: string): Promise<Map<string, Decimal>> {
+  async onHandByBatch(db: EntityManager, by: 'shipment' | 'product', id: string, ignoreInvoice = ''): Promise<Map<string, Decimal>> {
     const rows: { batch_id: string; qty: string }[] = await db.query(
       `select b.id as batch_id, coalesce(sum(m.qty), 0) as qty
          from mis_batch b left join mis_stock_movement m on m.batch_id = b.id
-        where b.${by === 'shipment' ? 'shipment_id' : 'product_id'} = ? group by b.id`, [id]);
+          and not (m.ref_type <=> 'SALE' and m.ref_no <=> ?)
+        where b.${by === 'shipment' ? 'shipment_id' : 'product_id'} = ? group by b.id`, [ignoreInvoice, id]);
     return new Map(rows.map((r) => [String(r.batch_id), new Decimal(r.qty)]));
   }
 
   /** Batches of a product that still have stock, oldest arrival first. */
-  async availableBatches(db: EntityManager, productId: string): Promise<{ batch: Batch; available: Decimal }[]> {
-    const onHand = await this.onHandByBatch(db, 'product', productId);
+  async availableBatches(db: EntityManager, productId: string, ignoreInvoice = ''): Promise<{ batch: Batch; available: Decimal }[]> {
+    const onHand = await this.onHandByBatch(db, 'product', productId, ignoreInvoice);
     const batches = await db.find(Batch, {
       where: { product: { id: productId } },
       relations: { product: true, shipment: { warehouse: true } },

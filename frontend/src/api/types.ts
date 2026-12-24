@@ -256,3 +256,8 @@ export interface Dashboard {
   recent: { day: string; type: string; ref: string; narration: string; amount: number }[]
   salesTrend: { day: string; sales: number }[]
 }
+
+export interface SaleCancellation {
+  id: number; invoiceNo: string; saleDate: string; customerName: string; total: number; reason: string
+  replacedBy: string | null; cancelledBy: string; cancelledAt: string
+}

@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
-import { CanEdit, CanView, Username } from '../auth/decorators';
+import { CanEdit, CanView, Roles, Username } from '../auth/decorators';
+import { Role } from '../users/user.entity';
 import { date, id, oneOf, text } from '../common/input';
 import { returnView, saleView } from '../common/views';
 import { SALE_TYPES } from '../masters/entities';
 import { PRODUCT_RELATIONS } from '../masters/masters.service';
-import { Sale, SaleReturn } from './entities';
+import { Sale, SaleCancellation, SaleReturn } from './entities';
 import { ReturnsService } from './returns.service';
 import { SalesService } from './sales.service';
 
@@ -57,6 +58,26 @@ export class SalesController {
   @Post('sales') @HttpCode(200) @CanEdit('sales')
   async create(@Body() body: unknown, @Username() username: string) {
     return this.sale(await this.sales.create(body, username));
+  }
+
+  @Post('sales/:id/cancel') @HttpCode(200) @Roles(Role.OWNER)
+  async cancel(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @Username() username: string) {
+    await this.sales.cancel(String(id), body, username);
+    return { cancelled: true };
+  }
+
+  @Post('sales/:id/correct') @HttpCode(200) @Roles(Role.OWNER)
+  async correct(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @Username() username: string) {
+    return this.sale(await this.sales.correct(String(id), body, username));
+  }
+
+  @Get('sale-cancellations') @CanView('sales')
+  async cancellations() {
+    const rows = await this.db.manager.find(SaleCancellation, { order: { id: 'DESC' }, take: 100 });
+    return rows.map((c) => ({
+      id: Number(c.id), invoiceNo: c.invoiceNo, saleDate: c.saleDate, customerName: c.customerName, total: Number(c.total),
+      reason: c.reason, replacedBy: c.replacedBy, cancelledBy: c.cancelledBy, cancelledAt: c.cancelledAt,
+    }));
   }
 
   @Get('sale-returns') @CanView('returns')

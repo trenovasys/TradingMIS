@@ -89,3 +89,19 @@ export class SaleReturnLine {
   @Column({ ...money }) total: Decimal;
   @Column({ ...quantity, name: 'unit_cost' }) unitCost: Decimal;
 }
+
+/** What a corrected or cancelled invoice said, kept after its stock and account entries are removed. */
+@Entity('mis_sale_cancellation')
+export class SaleCancellation {
+  @PrimaryGeneratedColumn({ type: 'bigint' }) id: string;
+  @Column({ name: 'invoice_no', type: 'varchar', length: 32 }) invoiceNo: string;
+  @Column({ name: 'sale_date', type: 'date' }) saleDate: string;
+  @Column({ name: 'customer_name', type: 'varchar', length: 255 }) customerName: string;
+  @Column({ ...money }) total: Decimal;
+  @Column({ type: 'varchar', length: 500 }) reason: string;
+  /** The corrected invoice, or null when the sale was simply cancelled. */
+  @Column({ name: 'replaced_by', type: 'varchar', length: 32, nullable: true }) replacedBy: string | null;
+  @Column({ type: 'longtext' }) details: string;
+  @Column({ name: 'cancelled_by', type: 'varchar', length: 255 }) cancelledBy: string;
+  @Column({ name: 'cancelled_at', type: 'datetime', precision: 6 }) cancelledAt: Date;
+}

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Sale } from '../sales/entities';
 import { DataSource } from 'typeorm';
 import { LedgerService } from '../accounting/ledger.service';
 import { CanEdit, CanView } from '../auth/decorators';
@@ -59,8 +60,10 @@ export class MastersController {
 
   /** Batches that still have stock, oldest first, for choosing a batch while selling. */
   @Get('products/:id/batches') @CanView('products')
-  async productBatches(@Param('id', ParseIntPipe) id: number) {
-    return (await this.stock.availableBatches(this.db.manager, String(id))).map(({ batch, available }) => ({
+  async productBatches(@Param('id', ParseIntPipe) id: number, @Query('excludeSale') excludeSale?: string) {
+    // While an invoice is being corrected, its own quantities count as available again.
+    const sale = /^\d+$/.test(excludeSale ?? '') ? await this.db.manager.findOneBy(Sale, { id: excludeSale }) : null;
+    return (await this.stock.availableBatches(this.db.manager, String(id), sale?.invoiceNo)).map(({ batch, available }) => ({
       batchId: Number(batch.id), batchNo: batch.batchNo, shipmentNo: batch.shipment.shipmentNo,
       containerNo: batch.shipment.containerNo, arrivalDate: batch.shipment.arrivalDate,
       unitCost: Number(batch.unitCost), available: Number(available),

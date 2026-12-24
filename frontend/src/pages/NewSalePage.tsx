@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Api } from '../api/resources'
 import { useAccounts, useCustomers, useProducts } from '../api/hooks'
 import type { ProductRow, Sale, SaleType } from '../api/types'
@@ -40,11 +40,11 @@ function productPatch(rows: ProductRow[], type: SaleType, productId: string): Pa
 /** batchId: '' = not chosen yet (defaults to the oldest container), 'ANY' = let stock span containers oldest-first. */
 const ANY = 'ANY'
 
-function LineRow({ line, index, rows, options, type, onChange, onRemove, removable, onQtyEnter, onBrowse }: {
-  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void
+function LineRow({ line, index, rows, options, type, correcting, onChange, onRemove, removable, onQtyEnter, onBrowse }: {
+  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; correcting?: number; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void
 }) {
   const row = rows.find((r) => String(r.product.id) === line.productId)
-  const batches = useQuery({ queryKey: ['product-batches', line.productId], queryFn: () => Api.productBatches(Number(line.productId)), enabled: !!line.productId })
+  const batches = useQuery({ queryKey: ['product-batches', line.productId, correcting], queryFn: () => Api.productBatches(Number(line.productId), correcting), enabled: !!line.productId })
   const unitId = line.unitId || (row ? String(row.product.baseUnit.id) : '')
   const factor = factorOf(row, unitId)
   const baseQty = toNum(line.qty) * factor
@@ -96,7 +96,27 @@ function LineRow({ line, index, rows, options, type, onChange, onRemove, removab
   )
 }
 
+/** The lines of a saved invoice, ready to edit. */
+function linesOf(sale: Sale): Line[] {
+  return sale.lines.map((l) => {
+    // A line split across containers may not divide exactly into its unit; it is then shown in the base unit.
+    const exact = Math.abs(Number(l.qty) * Number(l.factor) - Number(l.baseQty)) < 1e-9
+    return {
+      ...newLine(), productId: String(l.product.id), batchId: String(l.batch.id), rateTouched: true,
+      unitId: exact ? String(l.unit.id) : String(l.product.baseUnit.id), qty: String(exact ? l.qty : l.baseQty),
+      rate: String(exact ? l.rate : Number(l.rate) / Number(l.factor)),
+      discount: Number(l.discount) ? String(l.discount) : '', taxPct: Number(l.taxPct) ? String(l.taxPct) : '',
+    }
+  })
+}
+
 export default function NewSalePage() {
+  const [params] = useSearchParams()
+  const correct = params.get('correct')
+  return <SaleForm key={correct ?? 'new'} correcting={correct ? Number(correct) : undefined} />
+}
+
+function SaleForm({ correcting }: { correcting?: number }) {
   const navigate = useNavigate()
   const toast = useToast()
   const products = useProducts()
@@ -116,6 +136,9 @@ export default function NewSalePage() {
   const [sku, setSku] = useState('')
   const [browseRow, setBrowseRow] = useState<number | null>(null)
   const [maxed, setMaxed] = useState(false)
+  const [reason, setReason] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const original = useQuery({ queryKey: ['sales', 'one', String(correcting)], queryFn: () => Api.sale(correcting!), enabled: !!correcting, staleTime: 0 })
 
   const rows = useMemo(() => products.data ?? [], [products.data])
   const productOptions = useMemo<ComboOption[]>(() => rows.filter((r) => r.product.active).map((r) => ({
@@ -147,12 +170,24 @@ export default function NewSalePage() {
   // Retail cash sales default to "paid in full"; the user can still edit the amount.
   useEffect(() => { if (!paidTouched) setPaid(isWalkIn || type === 'RETAIL' ? String(calc.total) : '0') }, [calc.total, isWalkIn, type, paidTouched])
 
+  // Correcting starts from what the invoice says now. Declared after the paid-in-full default so it wins.
+  useEffect(() => {
+    const s = original.data
+    if (!s || loaded) return
+    setLoaded(true)
+    setType(s.type); setCustomerId(String(s.customer.id)); setDate(s.saleDate); setLines(linesOf(s)); setRemarks(s.remarks ?? '')
+    if (s.paymentMethod && s.paymentMethod !== 'CREDIT') setMethod(s.paymentMethod)
+    setAccountId(s.account ? String(s.account.id) : '')
+    setPaid(String(s.paidAtSale)); setPaidTouched(true)
+  }, [original.data, loaded])
+
   const paidNum = Math.min(toNum(paid), calc.total)
   const balance = round2(calc.total - paidNum)
   const filled = lines.filter((l) => l.productId && toNum(l.qty) > 0)
   const setLine = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
   const buildBody = (override: boolean) => ({
+    reason,
     saleDate: date, type, customerId: effectiveCustomerId ? Number(effectiveCustomerId) : null, paymentMethod: paidNum > 0 ? method : 'CREDIT',
     accountId: paidNum > 0 && accountId ? Number(accountId) : null, paidAmount: paidNum, remarks, overrideCreditLimit: override,
     lines: filled.map((l) => ({
@@ -165,9 +200,9 @@ export default function NewSalePage() {
   const customerOptions = useMemo<ComboOption[]>(() => (customers.data ?? []).filter((c) => c.customer.active && (type === 'RETAIL' || !c.customer.walkIn)).map((c) => ({
     value: String(c.customer.id), label: c.customer.walkIn ? 'Walk-in customer (cash sale)' : c.customer.name, keywords: `${c.customer.code} ${c.customer.phone ?? ''} ${c.customer.address ?? ''}`,
   })), [customers.data, type])
-  const save = useAction((override: boolean) => Api.createSale(buildBody(override)), {
-    ok: 'Invoice created',
-    invalidate: ['sales', 'products', 'customers', 'dashboard', 'accounts', 'report', 'product-batches'],
+  const save = useAction((override: boolean) => (correcting ? Api.correctSale(correcting, buildBody(override)) : Api.createSale(buildBody(override))), {
+    ok: correcting ? 'Invoice corrected' : 'Invoice created',
+    invalidate: ['sale-cancellations', 'receipts', 'sales', 'products', 'customers', 'dashboard', 'accounts', 'report', 'product-batches'],
     onDone: (s: Sale) => navigate(`/sales/${s.id}${printAfter ? '?print=1' : ''}`),
     onFail: (msg) => {
       if (msg.startsWith('Credit limit exceeded') && confirm(`${msg}\n\nSell anyway?`)) save.mutate(true)
@@ -200,6 +235,7 @@ export default function NewSalePage() {
   const canSave = filled.length > 0 && filled.every((l) => toNum(l.rate) >= 0) && !!effectiveCustomerId && !save.isPending
   const creditNeedsCustomer = isWalkIn && balance > 0
   const submit = (print: boolean) => {
+    if (correcting && (!loaded || !reason.trim())) { toast.err('Say why the invoice is being corrected'); return }
     if (!canSave || creditNeedsCustomer) { toast.err(creditNeedsCustomer ? 'A credit sale needs a named customer' : 'Add at least one product and pick a customer'); return }
     setPrintAfter(print)
     save.mutate(false)
@@ -217,7 +253,7 @@ export default function NewSalePage() {
   })
   useEffect(() => { if (!products.isLoading && !customers.isLoading) focusCell(0, 'product') }, [products.isLoading, customers.isLoading])
 
-  if (products.isLoading || customers.isLoading) return <Loading />
+  if (products.isLoading || customers.isLoading || (correcting && !loaded && !original.isError)) return <Loading />
 
   function quickAdd() {
     const code = sku.trim().toLowerCase()
@@ -236,8 +272,15 @@ export default function NewSalePage() {
 
   return (
     <div>
-      <PageHeader kicker="Sales" title="New sale" blurb="One entry creates the invoice, deducts stock from the chosen container, records payment or credit, updates the customer ledger and calculates profit."
-        actions={<button className="btn btn-ghost" onClick={() => navigate('/sales')}>Cancel</button>} />
+      <PageHeader kicker="Sales" title={original.data ? `Correct ${original.data.invoiceNo}` : 'New sale'} blurb="One entry creates the invoice, deducts stock from the chosen container, records payment or credit, updates the customer ledger and calculates profit."
+        actions={<button className="btn btn-ghost" onClick={() => navigate(correcting ? `/sales/${correcting}` : '/sales')}>Cancel</button>} />
+
+      {correcting && (
+        <div style={{ display: 'grid', gap: 12, marginBottom: 18 }}>
+          <Banner tone="warn" icon="alert">Saving replaces this invoice with a new one under a new number. Stock and accounts are reworked, and the old invoice is kept in the cancelled list.</Banner>
+          <Field label="Reason for the correction (required)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0, 1fr) 340px', alignItems: 'start' }}>
         <div className="section-gap">
@@ -281,7 +324,7 @@ export default function NewSalePage() {
                 <thead><tr><th>Product</th><th>Container</th><th className="n">Qty</th><th>Unit</th><th className="n">Rate</th><th className="n">Discount</th><th className="n">Tax %</th><th className="n">Total</th><th /></tr></thead>
                 <tbody>
                   {lines.map((l, i) => (
-                    <LineRow key={l.key} line={l} index={i} rows={rows} options={productOptions} type={type} onChange={(p) => setLine(l.key, p)}
+                    <LineRow key={l.key} correcting={correcting} line={l} index={i} rows={rows} options={productOptions} type={type} onChange={(p) => setLine(l.key, p)}
                       onRemove={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} removable={lines.length > 1} onQtyEnter={() => nextLine(i)} onBrowse={() => setBrowseRow(i)} />
                   ))}
                 </tbody>
@@ -340,7 +383,7 @@ export default function NewSalePage() {
           {creditNeedsCustomer && <Banner tone="warn" icon="alert">A credit sale needs a named customer. Switch to Wholesale or pick a customer.</Banner>}
           <div style={{ display: 'grid', gap: 10 }}>
             <button className="btn btn-primary" style={{ height: 42 }} disabled={!canSave || creditNeedsCustomer} onClick={() => submit(false)}>
-              <Icon name="check" size={16} /> {save.isPending ? 'Saving…' : 'Save invoice'}<Kbd>Ctrl+S</Kbd>
+              <Icon name="check" size={16} /> {save.isPending ? 'Saving…' : correcting ? 'Save correction' : 'Save invoice'}<Kbd>Ctrl+S</Kbd>
             </button>
             <button className="btn btn-secondary" disabled={!canSave || creditNeedsCustomer} onClick={() => submit(true)}>
               <Icon name="printer" size={16} /> Save &amp; print<Kbd>Ctrl+P</Kbd>

@@ -2,7 +2,7 @@ import { api } from './client'
 import type {
   AccountRow, Attachment, Batch, BatchAvailability, Customer, CustomerRow, Dashboard, Expense, ExpenseCategory,
   LoginResponse, ProductRow, Receipt, ReportResult, Sale, SaleReturn, SearchHit, Shipment, Supplier, SupplierPayment,
-  SupplierRow, Unit, Voucher, Warehouse, Product,
+  SupplierRow, Unit, Voucher, Warehouse, Product, SaleCancellation,
 } from './types'
 
 const d = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data)
@@ -18,7 +18,8 @@ export const Api = {
   warehouses: () => d(api.get<Warehouse[]>('/warehouses')),
 
   products: () => d(api.get<ProductRow[]>('/products')),
-  productBatches: (id: number) => d(api.get<BatchAvailability[]>(`/products/${id}/batches`)),
+  productBatches: (id: number, excludeSale?: number) =>
+    d(api.get<BatchAvailability[]>(`/products/${id}/batches`, { params: { excludeSale } })),
   saveProduct: (id: number | null, body: unknown) =>
     d(id == null ? api.post<Product>('/products', body) : api.put<Product>(`/products/${id}`, body)),
 
@@ -39,6 +40,9 @@ export const Api = {
   sales: (params: Record<string, string | undefined>) => d(api.get<Sale[]>('/sales', { params })),
   sale: (id: number) => d(api.get<Sale>(`/sales/${id}`)),
   createSale: (body: unknown) => d(api.post<Sale>('/sales', body)),
+  cancelSale: (id: number, reason: string) => d(api.post(`/sales/${id}/cancel`, { reason })),
+  correctSale: (id: number, body: unknown) => d(api.post<Sale>(`/sales/${id}/correct`, body)),
+  cancellations: () => d(api.get<SaleCancellation[]>('/sale-cancellations')),
   returns: () => d(api.get<SaleReturn[]>('/sale-returns')),
   returnsFor: (saleId: number) => d(api.get<SaleReturn[]>(`/sales/${saleId}/returns`)),
   createReturn: (body: unknown) => d(api.post<SaleReturn>('/sale-returns', body)),

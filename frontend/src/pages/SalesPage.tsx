@@ -8,7 +8,7 @@ import { canEdit, canView } from '../auth/access'
 import DataTable from '../components/DataTable'
 import DateRange, { presetRange, type Range } from '../components/DateRange'
 import Icon from '../components/Icon'
-import { Badge, Kbd, Kpi, Loading, PageHeader, Segmented } from '../components/ui'
+import { Badge, Card, Kbd, Kpi, Loading, PageHeader, Segmented } from '../components/ui'
 import { useHotkeys } from '../lib/hotkeys'
 import { fmt, fmtDate, money } from '../lib/format'
 
@@ -27,6 +27,7 @@ export default function SalesPage() {
   const [type, setType] = useState<'' | SaleType>('')
   const showProfit = canView(user?.role, 'finreports') || user?.role === 'SALES_OFFICER'
   const { data, isLoading } = useQuery({ queryKey: ['sales', range, type], queryFn: () => Api.sales({ from: range.from, to: range.to, type: type || undefined }) })
+  const cancelled = useQuery({ queryKey: ['sale-cancellations'], queryFn: Api.cancellations })
   useHotkeys({ 'alt+n': canEdit(user?.role, 'sales') ? () => navigate('/sales/new') : undefined })
   if (isLoading) return <Loading />
 
@@ -65,6 +66,22 @@ export default function SalesPage() {
         ]}
         emptyText="No invoices in this period."
       />
+
+      {(cancelled.data?.length ?? 0) > 0 && (
+        <div style={{ marginTop: 22 }}>
+          <Card title="Corrected and cancelled invoices" pad={false}>
+            <div className="table-scroll">
+              <table className="tbl compact">
+                <thead><tr><th>Old invoice</th><th>Date</th><th>Customer</th><th className="n">Total</th><th>What happened</th><th>Reason</th><th>By</th></tr></thead>
+                <tbody>{cancelled.data?.map((c) => (
+                  <tr key={c.id}><td><b>{c.invoiceNo}</b></td><td>{fmtDate(c.saleDate)}</td><td>{c.customerName}</td><td className="n">{money(c.total)}</td>
+                    <td>{c.replacedBy ? `Replaced by ${c.replacedBy}` : 'Cancelled'}</td><td className="text-2">{c.reason}</td><td>{c.cancelledBy}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }

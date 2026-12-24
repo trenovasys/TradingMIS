@@ -107,7 +107,7 @@ export class PaymentsService {
   }
 
   /** Oldest unpaid invoices are settled first so overdue ageing stays honest. */
-  private async settleOldestFirst(tx: EntityManager, customerId: string, amount: Decimal) {
+  async settleOldestFirst(tx: EntityManager, customerId: string, amount: Decimal) {
     const sales = await tx.find(Sale, {
       where: { customer: { id: customerId } }, order: { saleDate: 'ASC', id: 'ASC' }, lock,
     });

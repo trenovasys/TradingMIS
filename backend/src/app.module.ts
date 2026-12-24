@@ -61,7 +61,7 @@ const entities = [
   masters.Unit, masters.Warehouse, masters.Product, masters.ProductUnit, masters.Customer, masters.Supplier,
   accounting.AccountHead, accounting.Journal, accounting.JournalLine, accounting.DocSequence, accounting.AppSetting,
   stock.Shipment, stock.Batch, stock.StockMovement,
-  sales.Sale, sales.SaleLine, sales.SaleReturn, sales.SaleReturnLine, cash.CashAccount, cash.CashVoucher,
+  sales.Sale, sales.SaleLine, sales.SaleReturn, sales.SaleReturnLine, sales.SaleCancellation, cash.CashAccount, cash.CashVoucher,
   payments.Receipt, payments.SupplierPayment, payments.PartyAdjustment, expenses.ExpenseCategory, expenses.Expense,
   Attachment,
 ];

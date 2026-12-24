@@ -8,7 +8,8 @@ import { useAuth } from '../auth/AuthContext'
 import { canEdit, canView } from '../auth/access'
 import Icon from '../components/Icon'
 import { PortsideTrenovaMark, PrintCredit } from '../components/Brand'
-import { Badge, Card, Loading, PageHeader } from '../components/ui'
+import { Badge, Banner, Card, Field, Loading, Modal, PageHeader } from '../components/ui'
+import { useAction } from '../lib/useAction'
 import { fmtDate, money, qty, titleCase } from '../lib/format'
 import { paymentBadge } from './SalesPage'
 import ReturnModal from './ReturnModal'
@@ -33,6 +34,7 @@ export default function InvoicePage() {
   const { user } = useAuth()
   const settings = useSettings()
   const [returning, setReturning] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const sale = useQuery({ queryKey: ['sales', 'one', id], queryFn: () => Api.sale(Number(id)) })
   const returns = useQuery({ queryKey: ['returns', id], queryFn: () => Api.returnsFor(Number(id)), enabled: canView(user?.role, 'returns') })
 
@@ -56,6 +58,10 @@ export default function InvoicePage() {
       <PageHeader kicker={s.type === 'WHOLESALE' ? 'Wholesale invoice' : 'Retail invoice'} title={s.invoiceNo}
         actions={<>
           <button className="btn btn-ghost" onClick={() => navigate('/sales')}>Back</button>
+          {user?.role === 'OWNER' && Number(s.returnedAmount) === 0 && returns.data?.length === 0 && <>
+            <button className="btn btn-secondary" onClick={() => navigate(`/sales/new?correct=${s.id}`)}>Correct</button>
+            <button className="btn btn-secondary" onClick={() => setCancelling(true)}>Cancel invoice</button>
+          </>}
           {canEdit(user?.role, 'returns') && <button className="btn btn-secondary" onClick={() => setReturning(true)}><Icon name="undo" size={16} /> Return items</button>}
           <button className="btn btn-primary" onClick={() => window.print()}><Icon name="printer" size={16} /> Print / Save PDF</button>
         </>} />
@@ -145,8 +151,33 @@ export default function InvoicePage() {
       )}
       {!s.customer.walkIn && <div className="no-print" style={{ marginTop: 14 }}><Badge tone="info">Customer</Badge> <Link to={`/customers/${s.customer.id}`}>Open {s.customer.name}’s ledger →</Link></div>}
 
+      {cancelling && <CancelModal sale={s} onClose={() => setCancelling(false)} />}
       {returning && <ReturnModal sale={s} onClose={() => setReturning(false)} />}
     </div>
+  )
+}
+
+function CancelModal({ sale, onClose }: { sale: Sale; onClose: () => void }) {
+  const navigate = useNavigate()
+  const [reason, setReason] = useState('')
+  const save = useAction(() => Api.cancelSale(sale.id, reason), {
+    ok: `${sale.invoiceNo} cancelled`,
+    invalidate: ['sales', 'sale-cancellations', 'products', 'customers', 'dashboard', 'accounts', 'report', 'product-batches', 'receipts'],
+    onDone: () => navigate('/sales'),
+  })
+  return (
+    <Modal title={`Cancel ${sale.invoiceNo}?`} onClose={onClose}
+      footer={<><button className="btn btn-ghost" onClick={onClose}>Keep invoice</button>
+        <button className="btn btn-primary" disabled={save.isPending || !reason.trim()} onClick={() => save.mutate(undefined)}>{save.isPending ? 'Cancelling…' : 'Cancel invoice'}</button></>}>
+      <div style={{ display: 'grid', gap: 14 }}>
+        <Banner tone="warn" icon="alert">
+          The goods go back into stock and the sale leaves the accounts and reports. This cannot be undone.
+          {Number(sale.paidAtSale) > 0 && <> The <b>Rs {money(sale.paidAtSale)}</b> recorded as received with it is removed from {sale.account?.name ?? 'the account'}.</>}
+          {Number(sale.paidAmount) > Number(sale.paidAtSale) && <> Payments received later stay on the customer’s account.</>}
+        </Banner>
+        <Field label="Reason (required)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
+      </div>
+    </Modal>
   )
 }
 
