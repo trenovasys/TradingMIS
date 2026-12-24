@@ -2,7 +2,7 @@ import { api } from './client'
 import type {
   AccountRow, Attachment, Batch, BatchAvailability, Customer, CustomerRow, Dashboard, Expense, ExpenseCategory,
   LoginResponse, ProductRow, Receipt, ReportResult, Sale, SaleReturn, SearchHit, Shipment, Supplier, SupplierPayment,
-  SupplierRow, Unit, Voucher, Warehouse, Product,
+  SupplierRow, Unit, Voucher, Warehouse, Product, PaymentSuggestion, ReceivingSuggestion, SaleSuggestion,
 } from './types'
 
 const d = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data)
@@ -66,6 +66,12 @@ export const Api = {
   search: (q: string) => d(api.get<SearchHit[]>('/search', { params: { q } })),
   settings: () => d(api.get<Record<string, string>>('/settings')),
   saveSettings: (body: Record<string, string>) => d(api.put<Record<string, string>>('/settings', body)),
+
+  suggestSale: (customerId: number, type: string) => d(api.get<SaleSuggestion>('/suggestions/sale', { params: { customerId, type } })),
+  suggestReceiving: (supplierId: number) => d(api.get<ReceivingSuggestion>('/suggestions/receiving', { params: { supplierId } })),
+  suggestReceipt: (customerId: number) => d(api.get<PaymentSuggestion>('/suggestions/receipt', { params: { customerId } })),
+  suggestSupplierPayment: (supplierId: number) => d(api.get<PaymentSuggestion>('/suggestions/supplier-payment', { params: { supplierId } })),
+  suggestExpense: (categoryId: number) => d(api.get<PaymentSuggestion>('/suggestions/expense', { params: { categoryId } })),
 
   attachments: (ownerType: string, ownerId: number) => d(api.get<Attachment[]>('/attachments', { params: { ownerType, ownerId } })),
   upload: (ownerType: string, ownerId: number, file: File) => {

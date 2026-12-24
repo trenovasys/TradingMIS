@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Api } from '../api/resources'
 import { useAccounts, useCustomers, useSuppliers } from '../api/hooks'
 import { Banner, Field, Modal } from '../components/ui'
 import { money, today, toNum } from '../lib/format'
 import { useAction } from '../lib/useAction'
+import { useSuggestedPayment } from '../lib/useSuggestedPayment'
 import { METHODS } from './ExpenseModal'
 
 function AccountSelect({ method, value, onChange }: { method: string; value: string; onChange: (v: string) => void }) {
@@ -22,15 +24,15 @@ export function ReceivePaymentModal({ customerId, onClose }: { customerId?: numb
   const [cid, setCid] = useState(customerId ? String(customerId) : '')
   const [date, setDate] = useState(today())
   const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState('CASH')
-  const [accountId, setAccountId] = useState('')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const row = customers.data?.find((c) => String(c.customer.id) === cid)
+  const hint = useQuery({ queryKey: ['suggest', 'receipt', cid], queryFn: () => Api.suggestReceipt(Number(cid)), enabled: !!cid, staleTime: 0 })
+  const { method, accountId, setMethod, setAccountId } = useSuggestedPayment('CASH', hint.data)
 
   const save = useAction(
     () => Api.createReceipt({ customerId: Number(cid), date, amount: toNum(amount), method, accountId: accountId ? Number(accountId) : null, reference, notes }),
-    { ok: 'Payment recorded', invalidate: ['receipts', 'sales', 'customers', 'dashboard', 'accounts', 'report'], onDone: onClose },
+    { ok: 'Payment recorded', invalidate: ['suggest', 'receipts', 'sales', 'customers', 'dashboard', 'accounts', 'report'], onDone: onClose },
   )
 
   return (
@@ -62,15 +64,15 @@ export function PaySupplierModal({ supplierId, onClose }: { supplierId?: number;
   const [sid, setSid] = useState(supplierId ? String(supplierId) : '')
   const [date, setDate] = useState(today())
   const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState('BANK_TRANSFER')
-  const [accountId, setAccountId] = useState('')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const row = suppliers.data?.find((s) => String(s.supplier.id) === sid)
+  const hint = useQuery({ queryKey: ['suggest', 'supplier-payment', sid], queryFn: () => Api.suggestSupplierPayment(Number(sid)), enabled: !!sid, staleTime: 0 })
+  const { method, accountId, setMethod, setAccountId } = useSuggestedPayment('BANK_TRANSFER', hint.data)
 
   const save = useAction(
     () => Api.createSupplierPayment({ supplierId: Number(sid), date, amount: toNum(amount), method, accountId: accountId ? Number(accountId) : null, reference, notes }),
-    { ok: 'Supplier payment recorded', invalidate: ['supplier-payments', 'suppliers', 'dashboard', 'accounts', 'report'], onDone: onClose },
+    { ok: 'Supplier payment recorded', invalidate: ['suggest', 'supplier-payments', 'suppliers', 'dashboard', 'accounts', 'report'], onDone: onClose },
   )
 
   return (

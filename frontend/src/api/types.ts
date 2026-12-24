@@ -256,3 +256,8 @@ export interface Dashboard {
   recent: { day: string; type: string; ref: string; narration: string; amount: number }[]
   salesTrend: { day: string; sales: number }[]
 }
+
+/** Defaults taken from earlier entries. */
+export interface PaymentSuggestion { method: string | null; accountId: number | null }
+export interface SaleSuggestion extends PaymentSuggestion { prices: { productId: number; baseRate: number; date: string }[] }
+export interface ReceivingSuggestion { warehouseId: number | null; costs: { productId: number; baseCost: number; date: string }[] }

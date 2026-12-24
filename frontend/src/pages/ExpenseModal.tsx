@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import { Banner, Field, Modal, Segmented } from '../components/ui'
 import { today, toNum } from '../lib/format'
 import { useAction } from '../lib/useAction'
+import { useSuggestedPayment } from '../lib/useSuggestedPayment'
 
 export const METHODS = [
   { value: 'CASH', label: 'Cash' },
@@ -27,12 +28,12 @@ export default function ExpenseModal({ onClose, presetNature = 'OPERATING', pres
   const [date, setDate] = useState(today())
   const [categoryId, setCategoryId] = useState('')
   const [amount, setAmount] = useState('')
-  const [accountId, setAccountId] = useState('')
-  const [method, setMethod] = useState('CASH')
   const [shipmentId, setShipmentId] = useState(presetShipmentId ? String(presetShipmentId) : '')
   const [description, setDescription] = useState('')
   const [doc, setDoc] = useState<File | null>(null)
   const [newCat, setNewCat] = useState('')
+  const hint = useQuery({ queryKey: ['suggest', 'expense', categoryId], queryFn: () => Api.suggestExpense(Number(categoryId)), enabled: !!categoryId, staleTime: 0 })
+  const { method, accountId, setMethod, setAccountId } = useSuggestedPayment('CASH', hint.data)
 
   const cats = (categories.data ?? []).filter((c) => c.nature === nature && c.active)
   const addCat = useAction(() => Api.createCategory({ name: newCat, nature }), {
@@ -47,7 +48,7 @@ export default function ExpenseModal({ onClose, presetNature = 'OPERATING', pres
       if (doc) await Api.upload('EXPENSE', e.id, doc)
       return e
     },
-    { ok: nature === 'OPERATING' ? 'Expense recorded' : 'Payment recorded', invalidate: ['expenses', 'dashboard', 'accounts', 'report', 'shipments'], onDone: onClose },
+    { ok: nature === 'OPERATING' ? 'Expense recorded' : 'Payment recorded', invalidate: ['suggest', 'expenses', 'dashboard', 'accounts', 'report', 'shipments'], onDone: onClose },
   )
 
   return (

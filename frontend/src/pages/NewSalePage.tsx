@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Api } from '../api/resources'
 import { useAccounts, useCustomers, useProducts } from '../api/hooks'
-import type { ProductRow, Sale, SaleType } from '../api/types'
+import type { ProductRow, Sale, SaleSuggestion, SaleType } from '../api/types'
 import Icon from '../components/Icon'
 import { useToast } from '../components/Toast'
 import Combobox, { type ComboOption } from '../components/Combobox'
@@ -13,6 +13,7 @@ import { enterTo, focusCell } from '../lib/focus'
 import { useHotkeys } from '../lib/hotkeys'
 import { money, qty, round2, today, toNum } from '../lib/format'
 import { useAction } from '../lib/useAction'
+import { useSuggestedPayment } from '../lib/useSuggestedPayment'
 import { METHODS } from './ExpenseModal'
 
 interface Line { key: number; productId: string; unitId: string; batchId: string; qty: string; rate: string; rateTouched: boolean; discount: string; taxPct: string }
@@ -40,8 +41,15 @@ function productPatch(rows: ProductRow[], type: SaleType, productId: string): Pa
 /** batchId: '' = not chosen yet (defaults to the oldest container), 'ANY' = let stock span containers oldest-first. */
 const ANY = 'ANY'
 
-function LineRow({ line, index, rows, options, type, onChange, onRemove, removable, onQtyEnter, onBrowse }: {
-  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void
+type LastPrice = SaleSuggestion['prices'][number]
+
+/** The rate to show: what this customer paid last time if known, otherwise the list price. */
+function suggestedRate(row: ProductRow, type: SaleType, unitId: string, last: LastPrice | undefined): number {
+  return last ? round2(last.baseRate * factorOf(row, unitId)) : defaultRate(row, type, unitId)
+}
+
+function LineRow({ line, index, rows, options, type, last, onChange, onRemove, removable, onQtyEnter, onBrowse }: {
+  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; last?: LastPrice; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void
 }) {
   const row = rows.find((r) => String(r.product.id) === line.productId)
   const batches = useQuery({ queryKey: ['product-batches', line.productId], queryFn: () => Api.productBatches(Number(line.productId)), enabled: !!line.productId })
@@ -72,6 +80,13 @@ function LineRow({ line, index, rows, options, type, onChange, onRemove, removab
         {row && <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>
           {over ? <span className="neg">Only {qty(available / factor)} available{specific && <> in this container — pick “Any container” to span several</>}</span> : <>Available {qty(available / factor)}</>}
           {batch && toNum(line.rate) > 0 && baseQty > 0 && <> · cost Rs {money(cost)} · margin {(((net - cost) / (net || 1)) * 100).toFixed(1)}%</>}
+        </div>}
+        {row && last && !line.rateTouched && <div className="muted" style={{ fontSize: 11.5 }}>
+          Rate from last sale to this customer ({last.date})
+          {defaultRate(row, type, unitId) > 0 && <>
+            {' '}· list Rs {money(defaultRate(row, type, unitId))}{' '}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ rate: String(defaultRate(row, type, unitId)), rateTouched: true })}>Use list price</button>
+          </>}
         </div>}
       </td>
       <td style={{ width: 210 }}>
@@ -108,8 +123,6 @@ export default function NewSalePage() {
   const [customerId, setCustomerId] = useState('')
   const [date, setDate] = useState(today())
   const [lines, setLines] = useState<Line[]>([newLine()])
-  const [method, setMethod] = useState('CASH')
-  const [accountId, setAccountId] = useState('')
   const [paid, setPaid] = useState('')
   const [paidTouched, setPaidTouched] = useState(false)
   const [remarks, setRemarks] = useState('')
@@ -131,6 +144,25 @@ export default function NewSalePage() {
   const customer = customers.data?.find((c) => String(c.customer.id) === customerId)
   const effectiveCustomerId = customerId || (type === 'RETAIL' && walkIn ? String(walkIn.id) : '')
   const isWalkIn = effectiveCustomerId === String(walkIn?.id)
+
+  const hint = useQuery({
+    queryKey: ['suggest', 'sale', effectiveCustomerId, type], queryFn: () => Api.suggestSale(Number(effectiveCustomerId), type),
+    enabled: !!effectiveCustomerId, staleTime: 0,
+  })
+  const { method, accountId, setMethod, setAccountId } = useSuggestedPayment('CASH', hint.data)
+  const lastPrices = useMemo(() => new Map((hint.data?.prices ?? []).map((p) => [String(p.productId), p])), [hint.data])
+  // Rates the user has not typed follow the chosen customer, product and unit.
+  useEffect(() => {
+    setLines((ls) => {
+      const next = ls.map((l) => {
+        const row = rows.find((r) => String(r.product.id) === l.productId)
+        if (!row || l.rateTouched) return l
+        const rate = String(suggestedRate(row, type, l.unitId, lastPrices.get(l.productId)))
+        return rate === l.rate ? l : { ...l, rate }
+      })
+      return next.some((l, i) => l !== ls[i]) ? next : ls
+    })
+  }, [lines, rows, type, lastPrices])
 
   const calc = useMemo(() => {
     let gross = 0, discount = 0, tax = 0
@@ -167,7 +199,7 @@ export default function NewSalePage() {
   })), [customers.data, type])
   const save = useAction((override: boolean) => Api.createSale(buildBody(override)), {
     ok: 'Invoice created',
-    invalidate: ['sales', 'products', 'customers', 'dashboard', 'accounts', 'report', 'product-batches'],
+    invalidate: ['suggest', 'sales', 'products', 'customers', 'dashboard', 'accounts', 'report', 'product-batches'],
     onDone: (s: Sale) => navigate(`/sales/${s.id}${printAfter ? '?print=1' : ''}`),
     onFail: (msg) => {
       if (msg.startsWith('Credit limit exceeded') && confirm(`${msg}\n\nSell anyway?`)) save.mutate(true)
@@ -281,7 +313,7 @@ export default function NewSalePage() {
                 <thead><tr><th>Product</th><th>Container</th><th className="n">Qty</th><th>Unit</th><th className="n">Rate</th><th className="n">Discount</th><th className="n">Tax %</th><th className="n">Total</th><th /></tr></thead>
                 <tbody>
                   {lines.map((l, i) => (
-                    <LineRow key={l.key} line={l} index={i} rows={rows} options={productOptions} type={type} onChange={(p) => setLine(l.key, p)}
+                    <LineRow key={l.key} line={l} index={i} rows={rows} options={productOptions} type={type} last={lastPrices.get(l.productId)} onChange={(p) => setLine(l.key, p)}
                       onRemove={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} removable={lines.length > 1} onQtyEnter={() => nextLine(i)} onBrowse={() => setBrowseRow(i)} />
                   ))}
                 </tbody>

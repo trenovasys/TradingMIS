@@ -38,6 +38,7 @@ import { AttachmentsService } from './insights/attachments.service';
 import { DashboardService } from './insights/dashboard.service';
 import { InsightsController } from './insights/insights.controller';
 import { SearchService } from './insights/search.service';
+import { SuggestionsController } from './insights/suggestions.controller';
 import { ReportsService } from './reports/reports.service';
 import { SeedService } from './users/seed.service';
 import { AppUser } from './users/user.entity';
@@ -103,7 +104,7 @@ const entities = [
   ],
   controllers: [AuthController, HealthController, MastersController, ShipmentsController, SalesController, PaymentsController,
     ExpensesController, CashController, AdjustmentsController, SettingsController,
-    InsightsController],
+    InsightsController, SuggestionsController],
   providers: [
     SeedService, AccountingService, StockService, MastersService, ShipmentsService,
     LedgerService, CashService, SalesService, ReturnsService, PaymentsService, ExpensesService, AdjustmentsService,

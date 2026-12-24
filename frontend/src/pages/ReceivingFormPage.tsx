@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { Api } from '../api/resources'
 import { useProducts, useSuppliers, useWarehouses } from '../api/hooks'
 import type { Product } from '../api/types'
@@ -28,13 +29,17 @@ export default function ReceivingFormPage() {
   const [shipmentNo, setShipmentNo] = useState('')
   const [date, setDate] = useState(today())
   const [supplierId, setSupplierId] = useState('')
-  const [warehouseId, setWarehouseId] = useState('')
+  const [chosenWarehouse, setWarehouseId] = useState('')
   const [notes, setNotes] = useState('')
   const [payable, setPayable] = useState('')
   const [lines, setLines] = useState<Line[]>([{ ...emptyLine }])
   const [docs, setDocs] = useState<File[]>([])
   const [browseRow, setBrowseRow] = useState<number | null>(null)
   const [maxed, setMaxed] = useState(false)
+
+  const hint = useQuery({ queryKey: ['suggest', 'receiving', supplierId], queryFn: () => Api.suggestReceiving(Number(supplierId)), enabled: !!supplierId, staleTime: 0 })
+  // Starts on the warehouse this supplier's last container went to.
+  const warehouseId = chosenWarehouse || (hint.data?.warehouseId ? String(hint.data.warehouseId) : '')
 
   const productById = (id: string): Product | undefined => products.data?.find((r) => String(r.product.id) === id)?.product
   const total = lines.reduce((s, l) => s + round2(toNum(l.qty) * toNum(l.unitCost)), 0)
@@ -53,7 +58,7 @@ export default function ReceivingFormPage() {
       for (const f of docs) await Api.upload('SHIPMENT', shipment.id, f)
       return shipment
     },
-    { ok: 'Stock received and added to inventory', onDone: (s) => navigate(`/shipments/${s.id}`) },
+    { ok: 'Stock received and added to inventory', invalidate: ['suggest'], onDone: (s) => navigate(`/shipments/${s.id}`) },
   )
 
   const addLine = () => { setLines((ls) => [...ls, { ...emptyLine }]); focusCell(lines.length, 'product') }
@@ -138,6 +143,9 @@ export default function ReceivingFormPage() {
                   const p = productById(l.productId)
                   const unitOptions = p ? [p.baseUnit, ...p.units.map((u) => u.unit)] : []
                   const factor = p && l.unitId ? (p.units.find((u) => String(u.unit.id) === l.unitId)?.factor ?? 1) : 1
+                  // Shown, not filled in: cost drives stock value and profit, so it is always the user's choice.
+                  const last = hint.data?.costs.find((c) => String(c.productId) === l.productId)
+                  const lastCost = last ? round2(last.baseCost * factor) : 0
                   return (
                     <tr key={i}>
                       <td>
@@ -153,7 +161,8 @@ export default function ReceivingFormPage() {
                         {factor !== 1 && p && <div className="muted" style={{ fontSize: 11 }}>= {fmt(toNum(l.qty) * factor)} {p.baseUnit.name}</div>}
                       </td>
                       <td><input className="input input-sm num" type="number" min="0" value={l.unitCost} onChange={(e) => setLine(i, { unitCost: e.target.value })} data-r={i} data-f="cost"
-                        onKeyDown={enterTo(() => { if (i === lines.length - 1) addLine(); else focusCell(i + 1, 'product') })} /></td>
+                        onKeyDown={enterTo(() => { if (i === lines.length - 1) addLine(); else focusCell(i + 1, 'product') })} />
+                        {last && <button type="button" className="btn btn-ghost btn-sm" title={`From this supplier on ${last.date}`} onClick={() => setLine(i, { unitCost: String(lastCost) })}>Last: {money(lastCost)}</button>}</td>
                       <td className="n" style={{ fontWeight: 650 }}>{money(round2(toNum(l.qty) * toNum(l.unitCost)))}</td>
                       <td>{lines.length > 1 && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove line"><Icon name="trash" size={15} /></button>}</td>
                     </tr>
