@@ -22,7 +22,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // A rejected sign-in is also a 401: leave the login page to show the message.
+    if (err.response?.status === 401 && err.config?.url !== '/auth/login') {
       setToken(null)
       window.location.href = '/login'
     }
