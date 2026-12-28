@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { LedgerService } from '../accounting/ledger.service';
-import { CanEdit, CanView } from '../auth/decorators';
+import { CanEdit, CanView, Roles } from '../auth/decorators';
+import { Role } from '../users/user.entity';
 import { Decimal, ZERO } from '../common/decimal';
 import { customerView, productView, supplierView, unitView, warehouseView } from '../common/views';
 import { StockService } from '../stock/stock.service';
@@ -45,10 +46,12 @@ export class MastersController {
     const lastCost = new Map(costs.map((c) => [String(c.product_id), c.unit_cost])); // the newest row wins
 
     const products = await this.db.manager.find(Product, { relations: PRODUCT_RELATIONS, order: { id: 'ASC' } });
+    const used = await this.masters.usedProductIds();
     return products.map((p) => {
       const onHand = new Decimal(stock.get(p.id)?.qty ?? 0);
       return {
         product: productView(p),
+        used: used.has(String(p.id)),
         onHand: Number(onHand),
         stockValue: Number(stock.get(p.id)?.value ?? 0),
         lastCost: Number(lastCost.get(p.id) ?? 0),
@@ -75,6 +78,11 @@ export class MastersController {
   @Put('products/:id') @CanEdit('products')
   async updateProduct(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
     return productView(await this.masters.saveProduct(String(id), body));
+  }
+
+  @Delete('products/:id') @HttpCode(204) @Roles(Role.OWNER)
+  async deleteProduct(@Param('id', ParseIntPipe) id: number) {
+    await this.masters.deleteProduct(String(id));
   }
 
   @Get('customers') @CanView('customers', 'sales')

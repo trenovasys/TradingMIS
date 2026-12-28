@@ -4,6 +4,8 @@ import { AccountingService, Heads } from '../accounting/accounting.service';
 import { decimal, flag, id as readId, list, object, oneOf, text } from '../common/input';
 import { bad, conflict } from '../common/errors';
 import { Decimal, money, ZERO } from '../common/decimal';
+import { SaleLine, SaleReturnLine } from '../sales/entities';
+import { Batch, StockMovement } from '../stock/entities';
 import { Customer, Product, ProductUnit, SALE_TYPES, Supplier, Unit } from './entities';
 
 export const PRODUCT_RELATIONS = { baseUnit: true, units: { unit: true } } as const;
@@ -18,6 +20,29 @@ export class MastersService {
     if (!name) throw bad('Unit name is required');
     if (await this.db.manager.findOneBy(Unit, { name })) throw bad('Unit already exists');
     return this.db.manager.save(this.db.manager.create(Unit, { name }));
+  }
+
+  /** Ids of products that appear in receiving, stock, sales or returns: all of them, or just the one asked about. */
+  async usedProductIds(manager: EntityManager = this.db.manager, productId?: string): Promise<Set<string>> {
+    const used = new Set<string>();
+    for (const entity of [Batch, StockMovement, SaleLine, SaleReturnLine]) {
+      const query = manager.createQueryBuilder(entity, 'row').select('row.product_id', 'id').distinct(true);
+      if (productId) query.where('row.product_id = :productId', { productId });
+      for (const row of await query.getRawMany<{ id: string }>()) used.add(String(row.id));
+    }
+    return used;
+  }
+
+  /** Only a product that nothing refers to can be removed; anything else is made inactive instead. */
+  deleteProduct(id: string): Promise<void> {
+    return this.db.transaction('READ COMMITTED', async (tx) => {
+      if (!(await tx.findOne(Product, { where: { id }, lock: { mode: 'pessimistic_write' } }))) throw new NotFoundException();
+      if ((await this.usedProductIds(tx, id)).size) {
+        throw conflict('This product has stock or sales records, so it cannot be deleted; set it to Inactive instead');
+      }
+      await tx.delete(ProductUnit, { product: { id } });
+      await tx.delete(Product, { id });
+    });
   }
 
   saveProduct(id: string | null, input: unknown): Promise<Product> {
@@ -35,8 +60,8 @@ export class MastersService {
       const sameSku = await tx.findOneBy(Product, { sku });
       if (sameSku && sameSku.id !== id) throw bad(`Product code ${sku} already exists`);
       const baseUnit = await this.unit(tx, baseUnitId);
-      if (existing && existing.baseUnit.id !== baseUnit.id) {
-        throw conflict('The base unit cannot be changed once the product exists; add a conversion instead');
+      if (existing && existing.baseUnit.id !== baseUnit.id && (await this.usedProductIds(tx, existing.id)).size) {
+        throw conflict('The base unit cannot be changed once the product has stock or sales; add a conversion instead');
       }
 
       const p = existing ?? new Product();

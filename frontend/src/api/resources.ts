@@ -19,6 +19,7 @@ export const Api = {
 
   products: () => d(api.get<ProductRow[]>('/products')),
   productBatches: (id: number) => d(api.get<BatchAvailability[]>(`/products/${id}/batches`)),
+  deleteProduct: (id: number) => d(api.delete<void>(`/products/${id}`)),
   saveProduct: (id: number | null, body: unknown) =>
     d(id == null ? api.post<Product>('/products', body) : api.put<Product>(`/products/${id}`, body)),
 

@@ -4,7 +4,7 @@ import { Api } from '../api/resources'
 import { useProducts, useUnits } from '../api/hooks'
 import type { Product, ProductRow } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
-import { canEdit } from '../auth/access'
+import { canEdit, isOwner } from '../auth/access'
 import DataTable from '../components/DataTable'
 import Icon from '../components/Icon'
 import { Badge, Banner, Field, Kbd, Loading, Modal, PageHeader } from '../components/ui'
@@ -38,6 +38,7 @@ export default function ProductsPage() {
   const products = useProducts()
   const units = useUnits()
   const [editing, setEditing] = useState<{ id: number | null; form: Form } | null>(null)
+  const [deleting, setDeleting] = useState<{ id: number; sku: string; name: string } | null>(null)
   const [filter, setFilter] = useState<'all' | 'active' | 'inactive' | 'low'>('all')
   const [category, setCategory] = useState('')
   const editable = canEdit(user?.role, 'products')
@@ -59,10 +60,13 @@ export default function ProductsPage() {
     { ok: 'Product saved', invalidate: ['products'], onDone: () => setEditing(null) },
   )
 
+  const remove = useAction((id: number) => Api.deleteProduct(id), { ok: 'Product deleted', invalidate: ['products'], onDone: () => { setDeleting(null); setEditing(null) } })
+
   if (products.isLoading) return <Loading />
   const f = editing?.form
   const set = (patch: Partial<Form>) => setEditing((s) => (s ? { ...s, form: { ...s.form, ...patch } } : s))
   const baseUnit = units.data?.find((u) => String(u.id) === f?.baseUnitId)
+  const used = !!products.data?.find((r) => r.product.id === editing?.id)?.used
 
   return (
     <div>
@@ -94,7 +98,12 @@ export default function ProductsPage() {
           { label: 'Retail', numeric: true, render: (r) => money(r.product.retailPrice) },
           { label: 'Stock value', numeric: true, render: (r) => fmt(r.stockValue) },
           { label: 'Status', render: (r) => (r.lowStock ? <Badge tone="danger">Low stock</Badge> : r.product.active ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>) },
-          { label: '', render: (r) => editable && <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ id: r.product.id, form: toForm(r.product) })}><Icon name="edit" size={15} /> Edit</button> },
+          { label: '', render: (r) => (
+            <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+              {editable && <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ id: r.product.id, form: toForm(r.product) })}><Icon name="edit" size={15} /> Edit</button>}
+              {isOwner(user?.role) && !r.used && <button className="btn btn-ghost btn-sm btn-icon neg" aria-label={`Delete ${r.product.sku}`} title="Delete product" onClick={(e) => { e.stopPropagation(); setDeleting({ id: r.product.id, sku: r.product.sku, name: r.product.name }) }}><Icon name="trash" size={15} /></button>}
+            </div>
+          ) },
         ]}
         emptyText="No products yet. Add your first product to start receiving stock."
       />
@@ -102,6 +111,12 @@ export default function ProductsPage() {
       {editing && f && (
         <Modal wide title={editing.id ? `Edit ${f.sku}` : 'New product'} onClose={() => setEditing(null)}
           footer={<>
+            {editing.id != null && !used && isOwner(user?.role) && (
+              <button className="btn btn-ghost neg" style={{ marginRight: 'auto' }} disabled={remove.isPending}
+                onClick={() => setDeleting({ id: editing.id!, sku: f.sku, name: f.name })}>
+                <Icon name="trash" size={15} /> Delete product
+              </button>
+            )}
             <button className="btn btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
             <button className="btn btn-primary" disabled={save.isPending || !f.sku || !f.name || !f.baseUnitId} onClick={() => save.mutate(editing)}>{save.isPending ? 'Saving…' : 'Save product'}</button>
           </>}>
@@ -110,8 +125,8 @@ export default function ProductsPage() {
             <Field label="Product name" span2><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
             <Field label="Category"><input className="input" list="cats" value={f.category} onChange={(e) => set({ category: e.target.value })} /><datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></Field>
             <Field label="Brand"><input className="input" value={f.brand} onChange={(e) => set({ brand: e.target.value })} /></Field>
-            <Field label="Unit of measurement" hint={editing.id ? 'Fixed once the product exists — add a conversion for other units.' : 'Stock is counted in this base unit.'}>
-              <select className="select" value={f.baseUnitId} disabled={!!editing.id} onChange={(e) => set({ baseUnitId: e.target.value })}>
+            <Field label="Unit of measurement" hint={used ? 'Fixed because this product has stock or sales — add a conversion for other units.' : 'Stock is counted in this base unit.'}>
+              <select className="select" value={f.baseUnitId} disabled={used} onChange={(e) => set({ baseUnitId: e.target.value })}>
                 {units.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
             </Field>
@@ -146,6 +161,16 @@ export default function ProductsPage() {
             <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} onClick={() => set({ units: [...f.units, { unitId: '', factor: '' }] })}><Icon name="plus" size={15} /> Add conversion</button>
           </div>
           {!editing.id && <div style={{ marginTop: 18 }}><Banner icon="info">Product cost isn’t stored here. You enter the final cost for every shipment when you receive stock, so the same product can carry different costs by batch.</Banner></div>}
+        </Modal>
+      )}
+
+      {deleting && (
+        <Modal title={`Delete ${deleting.sku}?`} onClose={() => setDeleting(null)}
+          footer={<>
+            <button className="btn btn-ghost" onClick={() => setDeleting(null)}>Keep product</button>
+            <button className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(deleting.id)}>{remove.isPending ? 'Deleting…' : 'Delete product'}</button>
+          </>}>
+          <p style={{ margin: 0 }}><b>{deleting.name}</b> will be removed permanently, with its unit conversions. This cannot be undone.</p>
         </Modal>
       )}
     </div>

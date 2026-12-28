@@ -33,6 +33,8 @@ export interface Product {
 }
 export interface ProductRow {
   product: Product
+  /** Has receiving, stock or sales records, so its base unit is fixed and it cannot be deleted. */
+  used: boolean
   onHand: number
   stockValue: number
   lastCost: number
