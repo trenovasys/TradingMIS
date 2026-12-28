@@ -56,7 +56,7 @@ export default function SuppliersPage() {
   return (
     <div>
       <PageHeader kicker="Payments" title="Suppliers" blurb="Who you buy from. Import purchasing happens elsewhere, but the supplier record keeps shipment history and any amount you still owe."
-        actions={canEdit(user?.role, 'suppliers') && <button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New supplier<Kbd>Alt+N</Kbd></button>} />
+        actions={canEdit(user?.role, 'suppliers') && <button title="New supplier" className="add-btn btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New supplier<Kbd>Alt+N</Kbd></button>} />
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Suppliers" value={rows.length} icon="building" />
         {showMoney && <Kpi label="Total payable" value={`Rs ${fmt(owed)}`} sub="owed to suppliers" icon="card" tone="danger" />}
@@ -87,7 +87,7 @@ export function SupplierPaymentsPage() {
   return (
     <div>
       <PageHeader kicker="Payments" title="Supplier payments" blurb="Payments made against what you owe suppliers."
-        actions={canEdit(user?.role, 'supplierpay') && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Pay supplier<Kbd>Alt+N</Kbd></button>} />
+        actions={canEdit(user?.role, 'supplierpay') && <button title="Pay supplier" className="add-btn btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Pay supplier<Kbd>Alt+N</Kbd></button>} />
       <DataTable<SupplierPayment>
         searchable searchPlaceholder="Search payment, supplier or reference…" rows={data ?? []} keyOf={(r) => r.id}
         columns={[

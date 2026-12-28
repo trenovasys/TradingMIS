@@ -60,8 +60,8 @@ export default function CustomersPage() {
 
   return (
     <div>
-      <PageHeader kicker="Sales" title="Customers" blurb="Accounts, credit limits and running balances. Open a customer for the complete ledger."
-        actions={editable && <button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New customer<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Sales" title="Customers" blurb="Accounts, credit limits and balances. Open a customer for the full ledger."
+        actions={editable && <button title="New customer" className="add-btn btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New customer<Kbd>Alt+N</Kbd></button>} />
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Customers" value={rows.length} sub={`${rows.filter((r) => r.customer.type === 'WHOLESALE').length} wholesale · ${rows.filter((r) => r.customer.type === 'RETAIL').length} retail`} icon="users" />
         <Kpi label="Total receivable" value={`Rs ${fmt(owed)}`} sub="owed by customers" icon="inbox" tone="warning" />

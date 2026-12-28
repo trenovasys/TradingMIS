@@ -37,8 +37,8 @@ export default function SalesPage() {
 
   return (
     <div>
-      <PageHeader kicker="Sales" title="Sales & invoices" blurb="Wholesale and retail invoices in one place. Open any invoice to print it, save it as PDF or process a return."
-        actions={canEdit(user?.role, 'sales') && <button className="btn btn-primary" onClick={() => navigate('/sales/new')}><Icon name="plus" size={16} /> New sale<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Sales" title="Sales & invoices" blurb="Open an invoice to print it, save it as PDF or process a return."
+        actions={canEdit(user?.role, 'sales') && <button title="New sale" className="add-btn btn btn-primary" onClick={() => navigate('/sales/new')}><Icon name="plus" size={16} /> New sale<Kbd>Alt+N</Kbd></button>} />
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Invoiced" value={`Rs ${fmt(total)}`} sub={`${rows.length} invoices`} icon="cart" />

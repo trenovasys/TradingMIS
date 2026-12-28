@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Pager, usePaging } from './Paging'
 import type { ProductRow } from '../api/types'
 import { money, qty } from '../lib/format'
 import { Badge, Modal } from './ui'
@@ -36,6 +37,9 @@ export default function ProductBrowser({ rows, mode, current, onPick, onPickMany
   }, [rows, q, category, inStock])
 
   useEffect(() => { setActive(0) }, [q, category, inStock])
+  const paging = usePaging('browse', shown.length, `${q}|${category}|${inStock}`)
+  const { size, setPage } = paging
+  useEffect(() => { setPage(Math.floor(active / size)) }, [active, size, setPage])
   useEffect(() => { body.current?.querySelector<HTMLElement>('tr[data-active="true"]')?.scrollIntoView({ block: 'nearest' }) }, [active])
 
   const toggle = (id: string) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]))
@@ -77,18 +81,19 @@ export default function ProductBrowser({ rows, mode, current, onPick, onPickMany
         <table className="tbl compact">
           <thead><tr>
             {onPickMany && <th style={{ width: 36 }} />}
-            <th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th>Unit</th><th className="n">On hand</th>
+            <th className="sno">#</th><th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th>Unit</th><th className="n">On hand</th>
             {mode === 'sale' ? <><th className="n">Retail</th><th className="n">Wholesale</th></> : <th className="n">Last cost</th>}
           </tr></thead>
           <tbody ref={body}>
-            {shown.length === 0 && <tr><td colSpan={9}><div className="empty">No product matches.</div></td></tr>}
+            {shown.length === 0 && <tr><td colSpan={10}><div className="empty">No product matches.</div></td></tr>}
             {shown.map((r, i) => {
               const p = r.product
               const id = String(p.id)
               return (
-                <tr key={id} data-active={i === active} className={`browse-row ${i === active ? 'selected' : ''}`}
+                <tr key={id} data-active={i === active} className={`browse-row ${i === active ? 'selected' : ''} ${paging.off(i)}`}
                   onMouseEnter={() => setActive(i)} onClick={() => (onPickMany ? toggle(id) : pickOne(id))} onDoubleClick={() => pickOne(id)}>
                   {onPickMany && <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={ticked.includes(id)} onChange={() => toggle(id)} /></td>}
+                  <td className="sno">{i + 1}</td>
                   <td><b>{p.sku}</b>{id === current && <> <Badge tone="primary">this line</Badge></>}</td>
                   <td>{p.name}</td>
                   <td className="text-2">{p.brand ?? '—'}</td>
@@ -104,6 +109,7 @@ export default function ProductBrowser({ rows, mode, current, onPick, onPickMany
           </tbody>
         </table>
       </div>
+      <Pager paging={paging} onGo={(n) => { paging.goTo(n); setActive(n * paging.size) }} />
       {onPickMany && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Click rows to tick several, then <b>Add selected</b>. Double-click (or Enter) puts one product on the current line.</div>}
     </Modal>
   )

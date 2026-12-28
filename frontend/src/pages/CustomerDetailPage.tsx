@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Pager, usePaging } from '../components/Paging'
 import { Api } from '../api/resources'
 import { useCustomers } from '../api/hooks'
 import { useAuth } from '../auth/AuthContext'
@@ -32,6 +33,7 @@ export default function CustomerDetailPage() {
   const sales = useQuery({ queryKey: ['sales', 'customer', cid], queryFn: () => Api.sales({ customerId: String(cid) }), enabled: tab === 'invoices' })
   const overdue = useQuery({ queryKey: ['report', 'overdue', cid], queryFn: () => Api.report('overdue', { id: String(cid) }) })
   const row = customers.data?.find((c) => c.customer.id === cid)
+  const paging = usePaging('customer-invoices', sales.data?.length ?? 0)
   if (customers.isLoading) return <Loading />
   if (!row) return <div className="empty">Customer not found. <Link to="/customers">Back to customers</Link></div>
   const c = row.customer
@@ -63,18 +65,20 @@ export default function CustomerDetailPage() {
       {tab === 'payments' && <ReportView code="customer-payment-history" initialId={cid} lockPick embedded />}
       {tab === 'invoices' && (
         <div className="card" style={{ overflow: 'hidden' }}>
-          <table className="tbl">
-            <thead><tr><th>Invoice</th><th>Date</th><th>Type</th><th className="n">Total</th><th className="n">Paid</th><th className="n">Balance</th><th>Status</th></tr></thead>
+          <table className="tbl stack">
+            <thead><tr><th className="sno">#</th><th>Invoice</th><th>Date</th><th>Type</th><th className="n">Total</th><th className="n">Paid</th><th className="n">Balance</th><th>Status</th></tr></thead>
             <tbody>
-              {(sales.data ?? []).length === 0 && <tr><td colSpan={7}><div className="empty">No invoices yet.</div></td></tr>}
-              {(sales.data ?? []).map((s) => (
-                <tr key={s.id} className="clickable" onClick={() => navigate(`/sales/${s.id}`)}>
-                  <td><b>{s.invoiceNo}</b></td><td>{fmtDate(s.saleDate)}</td><td><Badge tone={s.type === 'WHOLESALE' ? 'primary' : 'info'}>{s.type === 'WHOLESALE' ? 'Wholesale' : 'Retail'}</Badge></td>
-                  <td className="n">{money(s.total)}</td><td className="n">{money(s.paidAmount)}</td><td className="n">{money(Math.max(0, Number(s.outstanding)))}</td><td>{paymentBadge(s)}</td>
+              {(sales.data ?? []).length === 0 && <tr><td className="wide" colSpan={8}><div className="empty">No invoices yet.</div></td></tr>}
+              {(sales.data ?? []).map((s, i) => (
+                <tr key={s.id} className={`clickable ${paging.off(i)}`} onClick={() => navigate(`/sales/${s.id}`)}>
+                  <td className="sno" data-label="#">{i + 1}</td>
+                  <td data-label="Invoice"><b>{s.invoiceNo}</b></td><td data-label="Date">{fmtDate(s.saleDate)}</td><td data-label="Type"><Badge tone={s.type === 'WHOLESALE' ? 'primary' : 'info'}>{s.type === 'WHOLESALE' ? 'Wholesale' : 'Retail'}</Badge></td>
+                  <td data-label="Total" className="n">{money(s.total)}</td><td data-label="Paid" className="n">{money(s.paidAmount)}</td><td data-label="Balance" className="n">{money(Math.max(0, Number(s.outstanding)))}</td><td data-label="Status">{paymentBadge(s)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <Pager paging={paging} />
         </div>
       )}
 

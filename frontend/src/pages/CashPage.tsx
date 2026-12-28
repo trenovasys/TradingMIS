@@ -91,16 +91,16 @@ export default function CashPage() {
 
   return (
     <div className="section-gap" style={{ gap: 18 }}>
-      <PageHeader kicker="Payments" title="Cash & bank" blurb="Every rupee in and out. Sales, receipts, expenses, shipment payments and transfers all land here automatically."
+      <PageHeader kicker="Payments" title="Cash & bank" blurb="Every rupee in and out, posted here automatically."
         actions={editable && <>
           <button className="btn btn-secondary" onClick={() => setModal('RECEIPT')}>Money in<Kbd>Alt+R</Kbd></button>
           <button className="btn btn-secondary" onClick={() => setModal('PAYMENT')}>Money out<Kbd>Alt+P</Kbd></button>
           <button className="btn btn-secondary" onClick={() => setModal('TRANSFER')}>Transfer<Kbd>Alt+T</Kbd></button>
-          <button className="btn btn-primary" onClick={() => setModal('account')}><Icon name="plus" size={16} /> New account<Kbd>Alt+N</Kbd></button>
+          <button title="New account" className="add-btn btn btn-primary" onClick={() => setModal('account')}><Icon name="plus" size={16} /> New account<Kbd>Alt+N</Kbd></button>
         </>} />
 
       <div className="kpi-grid">
-        <div className="card kpi" style={{ background: 'linear-gradient(135deg,#1f3fb8,#3e63f0)', color: '#fff', border: 0 }}>
+        <div className="card kpi cash-total" style={{ background: 'linear-gradient(135deg,#1f3fb8,#3e63f0)', color: '#fff', border: 0 }}>
           <div><div className="lbl" style={{ color: '#c8d4ff' }}>Total cash + bank</div><div className="kpi-value" style={{ fontSize: 28 }}>Rs {money(cash + bank)}</div>
             <div style={{ color: '#c8d4ff', fontSize: 12.5, marginTop: 4 }}>Cash Rs {money(cash)} · Bank Rs {money(bank)}</div></div>
         </div>

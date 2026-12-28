@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Pager, usePaging } from '../components/Paging'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Api } from '../api/resources'
@@ -45,6 +46,8 @@ export default function InvoicePage() {
   }, [ready, params])
 
   const lines = useMemo(() => (sale.data ? merge(sale.data) : []), [sale.data])
+  const linePaging = usePaging('invoice-lines', lines.length)
+  const returnPaging = usePaging('invoice-returns', returns.data?.length ?? 0)
   if (sale.isLoading || !sale.data || !settings.data) return <Loading />
   const s = sale.data
   const biz = settings.data
@@ -99,7 +102,7 @@ export default function InvoicePage() {
           <thead><tr><th>#</th><th>Item</th><th className="n">Qty</th><th>Unit</th><th className="n">Rate</th><th className="n">Discount</th><th className="n">Tax</th><th className="n">Amount</th></tr></thead>
           <tbody>
             {lines.map((l, i) => (
-              <tr key={l.key}>
+              <tr key={l.key} className={linePaging.off(i)}>
                 <td className="muted">{i + 1}</td>
                 <td><div style={{ fontWeight: 650 }}>{l.name}</div><div className="muted" style={{ fontSize: 11.5 }}>{l.sku}</div></td>
                 <td className="n">{qty(l.qty)}</td><td>{l.unit}</td><td className="n">{money(l.rate)}</td>
@@ -109,6 +112,7 @@ export default function InvoicePage() {
             ))}
           </tbody>
         </table>
+        <Pager paging={linePaging} />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
           <div style={{ width: 320, display: 'grid', gap: 8, fontSize: 14 }}>
@@ -132,14 +136,15 @@ export default function InvoicePage() {
       {(returns.data?.length ?? 0) > 0 && (
         <div className="no-print" style={{ marginTop: 22 }}>
           <Card title="Returns against this invoice" pad={false}>
-            <table className="tbl compact">
-              <thead><tr><th>Return</th><th>Date</th><th>Items</th><th className="n">Value</th><th className="n">Refunded</th><th>Notes</th></tr></thead>
-              <tbody>{returns.data?.map((r) => (
-                <tr key={r.id}><td><b>{r.returnNo}</b></td><td>{fmtDate(r.returnDate)}</td>
-                  <td>{r.lines.map((l) => `${l.product.name} × ${qty(l.qty)}`).join(', ')}</td>
-                  <td className="n">{money(r.total)}</td><td className="n">{money(r.refundAmount)}</td><td className="text-2">{r.notes ?? '—'}</td></tr>
+            <table className="tbl compact stack">
+              <thead><tr><th className="sno">#</th><th>Return</th><th>Date</th><th>Items</th><th className="n">Value</th><th className="n">Refunded</th><th>Notes</th></tr></thead>
+              <tbody>{returns.data?.map((r, i) => (
+                <tr key={r.id} className={returnPaging.off(i)}><td className="sno" data-label="#">{i + 1}</td><td data-label="Return"><b>{r.returnNo}</b></td><td data-label="Date">{fmtDate(r.returnDate)}</td>
+                  <td data-label="Items">{r.lines.map((l) => `${l.product.name} × ${qty(l.qty)}`).join(', ')}</td>
+                  <td data-label="Value" className="n">{money(r.total)}</td><td data-label="Refunded" className="n">{money(r.refundAmount)}</td><td data-label="Notes" className="text-2">{r.notes ?? '—'}</td></tr>
               ))}</tbody>
             </table>
+            <Pager paging={returnPaging} />
           </Card>
         </div>
       )}

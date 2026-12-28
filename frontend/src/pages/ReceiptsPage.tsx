@@ -24,8 +24,8 @@ export function ReceiptsPage() {
 
   return (
     <div>
-      <PageHeader kicker="Payments" title="Customer payments" blurb="Money received against customer accounts. A payment settles the oldest unpaid invoices first and the customer’s balance updates immediately."
-        actions={canEdit(user?.role, 'receipts') && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Receive payment<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Payments" title="Customer payments" blurb="Money received from customers; it settles the oldest invoices first."
+        actions={canEdit(user?.role, 'receipts') && <button title="Receive payment" className="add-btn btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Receive payment<Kbd>Alt+N</Kbd></button>} />
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Receipts shown" value={rows.length} sub="most recent 500" icon="inbox" />
         <Kpi label="Total received" value={`Rs ${fmt(total)}`} icon="coins" tone="success" />
@@ -54,8 +54,8 @@ export function ReceivablesPage() {
   useHotkeys({ 'alt+n': canEdit(user?.role, 'receipts') ? () => setAdding(true) : undefined })
   return (
     <div>
-      <PageHeader kicker="Payments" title="Receivables & overdue" blurb="Who owes you, how much of it is overdue, and for how long. Overdue is measured from each invoice’s due date (invoice date + the customer’s credit days)."
-        actions={canEdit(user?.role, 'receipts') && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="coins" size={16} /> Receive payment<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Payments" title="Receivables & overdue" blurb="Who owes you and for how long, counted from each invoice’s due date."
+        actions={canEdit(user?.role, 'receipts') && <button title="Receive payment" className="add-btn btn btn-primary" onClick={() => setAdding(true)}><Icon name="coins" size={16} /> Receive payment<Kbd>Alt+N</Kbd></button>} />
       <ReportView code="receivables" embedded />
       <div style={{ height: 22 }} />
       <div className="card-title" style={{ marginBottom: 10 }}>Overdue invoices</div>

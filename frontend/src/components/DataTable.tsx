@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useHotkeys } from '../lib/hotkeys'
 import Icon from './Icon'
+import { Pager, usePaging } from './Paging'
 
 export interface Column<T> {
   label: string
@@ -43,7 +44,13 @@ export default function DataTable<T>({
     return rows.filter((r) => columns.some((c) => (c.search ? c.search(r) : '').toLowerCase().includes(needle)))
   }, [rows, q, columns])
 
-  useEffect(() => { setSel(-1) }, [q, filtered.length])
+  // `sel` counts through the whole filtered list, so the page shown always follows the highlighted record.
+  const paging = usePaging(columns.map((c) => c.label).join('|'), filtered.length, q)
+  const { first, size, setPage } = paging
+  const goTo = (p: number) => { paging.goTo(p); setSel(-1) }
+
+  useEffect(() => { setSel(-1) }, [q, filtered.length, size])
+  useEffect(() => { if (sel >= 0) setPage(Math.floor(sel / size)) }, [sel, size, setPage])
   useEffect(() => {
     wrap.current?.querySelector<HTMLElement>('tr.selected')?.scrollIntoView({ block: 'nearest' })
   }, [sel])
@@ -51,7 +58,7 @@ export default function DataTable<T>({
   // Row shortcuts only react when nothing else has focus (or focus is inside this table), so forms stay undisturbed.
   const mine = () => { const a = document.activeElement; return !a || a === document.body || !!wrap.current?.contains(a) }
   const current = filtered[sel] as T | undefined
-  const move = (d: number) => { if (mine() && filtered.length) setSel((i) => Math.max(0, Math.min(filtered.length - 1, i + d))) }
+  const move = (d: number) => { if (mine() && filtered.length) setSel((i) => (i < 0 ? first : Math.max(0, Math.min(filtered.length - 1, i + d)))) }
   const act = (fn?: (row: T) => void) => { if (fn && current && mine()) fn(current) }
   useHotkeys({
     '/': searchable ? () => searchBox.current?.focus() : undefined,
@@ -74,31 +81,33 @@ export default function DataTable<T>({
             <div className="search-box" style={{ width: 300 }}>
               <Icon name="search" size={16} />
               <input ref={searchBox} className="input" placeholder={searchPlaceholder ?? 'Filter this list…'} value={q} onChange={(e) => setQ(e.target.value)} 
-                onKeyDown={(e) => { if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); e.currentTarget.blur(); setSel(0) } else if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
+                onKeyDown={(e) => { if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); e.currentTarget.blur(); setSel(first) } else if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } }} />
             </div>
           ) : <span />}
           {toolbar && <div className="tb-right">{toolbar}</div>}
         </div>
       )}
       <div className="table-scroll" style={maxHeight ? { maxHeight } : undefined}>
-        <table className={`tbl ${compact ? 'compact' : ''}`}>
+        <table className={`tbl stack ${compact ? 'compact' : ''}`}>
           <thead>
-            <tr>{columns.map((c) => <th key={c.label} className={c.numeric ? 'n' : ''} style={c.width ? { width: c.width } : undefined}>{c.label}</th>)}</tr>
+            <tr><th className="sno">#</th>{columns.map((c) => <th key={c.label} className={c.numeric ? 'n' : ''} style={c.width ? { width: c.width } : undefined}>{c.label}</th>)}</tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
-              <tr><td colSpan={columns.length}><div className="empty">{emptyText ?? 'Nothing to show yet.'}</div></td></tr>
+              <tr><td className="wide" colSpan={columns.length + 1}><div className="empty">{emptyText ?? 'Nothing to show yet.'}</div></td></tr>
             )}
             {filtered.map((row, i) => (
-              <tr key={keyOf(row)} className={`${onRowClick ? 'clickable' : ''} ${i === sel ? 'selected' : ''}`}
+              <tr key={keyOf(row)} className={`${onRowClick ? 'clickable' : ''} ${i === sel ? 'selected' : ''} ${paging.off(i)}`}
                 onClick={() => { setSel(i); onRowClick?.(row) }}>
-                {columns.map((c) => <td key={c.label} className={c.numeric ? 'n' : ''}>{c.render(row)}</td>)}
+                <td className="sno" data-label="#">{i + 1}</td>
+                {columns.map((c) => <td key={c.label} data-label={c.label} className={c.numeric ? 'n' : ''}>{c.render(row)}</td>)}
               </tr>
             ))}
           </tbody>
           {footer && <tfoot>{footer}</tfoot>}
         </table>
       </div>
+      <Pager paging={paging} onGo={goTo} />
       {hints && filtered.length > 0 && <div className="no-print table-hint">{hints}</div>}
     </div>
   )

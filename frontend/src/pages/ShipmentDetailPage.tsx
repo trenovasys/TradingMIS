@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Pager, usePaging } from '../components/Paging'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Api } from '../api/resources'
@@ -18,6 +19,8 @@ export default function ShipmentDetailPage() {
   const [paying, setPaying] = useState(false)
   useHotkeys({ 'alt+n': canEdit(user?.role, 'expenses') ? () => setPaying(true) : undefined })
   const { data, isLoading } = useQuery({ queryKey: ['shipments', id], queryFn: () => Api.shipment(Number(id)) })
+  const batchPaging = usePaging('shipment-batches', data?.batches.length ?? 0)
+  const paymentPaging = usePaging('shipment-payments', data?.payments.length ?? 0)
   if (isLoading || !data) return <Loading />
   const { shipment: s, batches, payments } = data
   const paidTotal = payments.reduce((a, p) => a + Number(p.amount), 0)
@@ -36,35 +39,38 @@ export default function ShipmentDetailPage() {
 
       <Card title="Batches" sub="Each batch keeps its own cost, so profit on every sale uses the right figure." pad={false}>
         <div className="table-scroll">
-          <table className="tbl">
-            <thead><tr><th>Batch</th><th>Product</th><th className="n">Received</th><th>Entered as</th><th className="n">Cost / base unit</th><th className="n">Entered cost</th><th className="n">On hand now</th></tr></thead>
+          <table className="tbl stack">
+            <thead><tr><th className="sno">#</th><th>Batch</th><th>Product</th><th className="n">Received</th><th>Entered as</th><th className="n">Cost / base unit</th><th className="n">Entered cost</th><th className="n">On hand now</th></tr></thead>
             <tbody>
-              {batches.map(({ batch: b, onHand }) => (
-                <tr key={b.id}>
-                  <td><b>{b.batchNo}</b></td>
-                  <td><div style={{ fontWeight: 650 }}>{b.product.name}</div><div className="muted" style={{ fontSize: 12 }}>{b.product.sku}</div></td>
-                  <td className="n">{qty(b.receivedQty)} {b.product.baseUnit.name}</td>
-                  <td>{qty(b.enteredQty)} {b.enteredUnit.name}</td>
-                  <td className="n">{money(b.unitCost)}</td>
-                  <td className="n">{money(b.enteredUnitCost)} / {b.enteredUnit.name}</td>
-                  <td className="n"><Badge tone={onHand <= 0 ? 'neutral' : 'success'}>{qty(onHand)}</Badge></td>
+              {batches.map(({ batch: b, onHand }, i) => (
+                <tr key={b.id} className={batchPaging.off(i)}>
+                  <td className="sno" data-label="#">{i + 1}</td>
+                  <td data-label="Batch"><b>{b.batchNo}</b></td>
+                  <td data-label="Product"><div style={{ fontWeight: 650 }}>{b.product.name}</div><div className="muted" style={{ fontSize: 12 }}>{b.product.sku}</div></td>
+                  <td data-label="Received" className="n">{qty(b.receivedQty)} {b.product.baseUnit.name}</td>
+                  <td data-label="Entered as">{qty(b.enteredQty)} {b.enteredUnit.name}</td>
+                  <td data-label="Cost / base unit" className="n">{money(b.unitCost)}</td>
+                  <td data-label="Entered cost" className="n">{money(b.enteredUnitCost)} / {b.enteredUnit.name}</td>
+                  <td data-label="On hand now" className="n"><Badge tone={onHand <= 0 ? 'neutral' : 'success'}>{qty(onHand)}</Badge></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <Pager paging={batchPaging} />
       </Card>
 
       <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}>
         <Card title="Payments against this shipment" sub="Non-operating payments: they reduce cash/bank but never appear in the Profit & Loss."
-          actions={canEdit(user?.role, 'expenses') && <button className="btn btn-secondary btn-sm" onClick={() => setPaying(true)}><Icon name="plus" size={15} /> Record payment<Kbd>Alt+N</Kbd></button>}>
+          actions={canEdit(user?.role, 'expenses') && <button title="Record payment" className="add-btn btn btn-secondary btn-sm" onClick={() => setPaying(true)}><Icon name="plus" size={15} /> Record payment<Kbd>Alt+N</Kbd></button>}>
           {payments.length === 0 ? <div className="muted">No payments recorded for this shipment yet.</div> : (
-            <table className="tbl compact">
-              <thead><tr><th>Date</th><th>Ref</th><th>Category</th><th>Paid from</th><th className="n">Amount</th></tr></thead>
-              <tbody>{payments.map((p) => (
-                <tr key={p.id}><td>{fmtDate(p.expenseDate)}</td><td>{p.expenseNo}</td><td>{p.category.name}</td><td>{p.account.name}</td><td className="n">{money(p.amount)}</td></tr>
+            <><table className="tbl compact stack">
+              <thead><tr><th className="sno">#</th><th>Date</th><th>Ref</th><th>Category</th><th>Paid from</th><th className="n">Amount</th></tr></thead>
+              <tbody>{payments.map((p, i) => (
+                <tr key={p.id} className={paymentPaging.off(i)}><td className="sno" data-label="#">{i + 1}</td><td data-label="Date">{fmtDate(p.expenseDate)}</td><td data-label="Ref">{p.expenseNo}</td><td data-label="Category">{p.category.name}</td><td data-label="Paid from">{p.account.name}</td><td data-label="Amount" className="n">{money(p.amount)}</td></tr>
               ))}</tbody>
             </table>
+            <Pager paging={paymentPaging} /></>
           )}
         </Card>
         <div className="section-gap">

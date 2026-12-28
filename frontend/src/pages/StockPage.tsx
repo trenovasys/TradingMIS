@@ -108,8 +108,8 @@ export default function StockPage() {
 
   return (
     <div>
-      <PageHeader kicker="Inventory" title="Stock & batches" blurb="Live inventory by product and by shipment batch, with the full movement history behind every number."
-        actions={canEdit(user?.role, 'adjustments') && <button className="btn btn-secondary" onClick={() => setAdjusting(true)}><Icon name="sliders" size={16} /> Stock adjustment<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Inventory" title="Stock & batches" blurb="Live stock by product and batch, with full movement history."
+        actions={canEdit(user?.role, 'adjustments') && <button title="Stock adjustment" className="add-btn btn btn-secondary" onClick={() => setAdjusting(true)}><Icon name="sliders" size={16} /> Stock adjustment<Kbd>Alt+N</Kbd></button>} />
 
       <div className="kpi-grid" style={{ marginBottom: 18 }}>
         <Kpi label="Products" value={totals.items} sub="in the product master" icon="box" />

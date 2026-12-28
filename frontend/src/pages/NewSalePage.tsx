@@ -9,7 +9,8 @@ import { useToast } from '../components/Toast'
 import Combobox, { type ComboOption } from '../components/Combobox'
 import ProductBrowser from '../components/ProductBrowser'
 import { Banner, Card, Field, Kbd, Loading, PageHeader, Segmented } from '../components/ui'
-import { enterTo, focusCell } from '../lib/focus'
+import { enterTo, focusCell, showRow } from '../lib/focus'
+import { Pager, usePaging } from '../components/Paging'
 import { useHotkeys } from '../lib/hotkeys'
 import { money, qty, round2, today, toNum } from '../lib/format'
 import { useAction } from '../lib/useAction'
@@ -40,8 +41,8 @@ function productPatch(rows: ProductRow[], type: SaleType, productId: string): Pa
 /** batchId: '' = not chosen yet (defaults to the oldest container), 'ANY' = let stock span containers oldest-first. */
 const ANY = 'ANY'
 
-function LineRow({ line, index, rows, options, type, onChange, onRemove, removable, onQtyEnter, onBrowse }: {
-  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void
+function LineRow({ line, index, rows, options, type, onChange, onRemove, removable, onQtyEnter, onBrowse, offPage }: {
+  line: Line; index: number; rows: ProductRow[]; options: ComboOption[]; type: SaleType; onChange: (patch: Partial<Line>) => void; onRemove: () => void; removable: boolean; onQtyEnter: () => void; onBrowse: () => void; offPage: string
 }) {
   const row = rows.find((r) => String(r.product.id) === line.productId)
   const batches = useQuery({ queryKey: ['product-batches', line.productId], queryFn: () => Api.productBatches(Number(line.productId)), enabled: !!line.productId })
@@ -65,7 +66,8 @@ function LineRow({ line, index, rows, options, type, onChange, onRemove, removab
   const over = !!row && baseQty > available + 1e-9
 
   return (
-    <tr>
+    <tr className={offPage}>
+      <td className="sno">{index + 1}</td>
       <td style={{ minWidth: 250 }}>
         <Combobox small options={options} value={line.productId} placeholder="Type code or name…  (F4 = all)" data={{ r: index, f: 'product' }}
           onChange={(v) => onChange(productPatch(rows, type, v))} onPicked={() => focusCell(index, 'qty')} onBrowse={onBrowse} />
@@ -118,6 +120,7 @@ export default function NewSalePage() {
   const [maxed, setMaxed] = useState(false)
 
   const rows = useMemo(() => products.data ?? [], [products.data])
+  const paging = usePaging('sale-lines', lines.length, '', true)
   const productOptions = useMemo<ComboOption[]>(() => rows.filter((r) => r.product.active).map((r) => ({
     value: String(r.product.id), label: `${r.product.sku} · ${r.product.name}`, keywords: `${r.product.brand ?? ''} ${r.product.category ?? ''}`,
     render: (
@@ -225,8 +228,9 @@ export default function NewSalePage() {
     const r = rows.find((x) => x.product.sku.toLowerCase() === code) ?? rows.find((x) => x.product.name.toLowerCase().includes(code))
     if (!r) { toast.err(`No product matches “${sku}”`); return }
     const existing = lines.find((l) => l.productId === String(r.product.id))
-    if (existing) setLine(existing.key, { qty: String(toNum(existing.qty) + 1) })
+    if (existing) { setLine(existing.key, { qty: String(toNum(existing.qty) + 1) }); showRow(lines.indexOf(existing)) }
     else {
+      showRow(lines.length === 1 && !lines[0].productId ? 0 : lines.length)
       const fresh: Line = { ...newLine(), productId: String(r.product.id), rate: String(defaultRate(r, type, '')) }
       setLines((ls) => (ls.length === 1 && !ls[0].productId ? [fresh] : [...ls, fresh]))
     }
@@ -236,7 +240,7 @@ export default function NewSalePage() {
 
   return (
     <div>
-      <PageHeader kicker="Sales" title="New sale" blurb="One entry creates the invoice, deducts stock from the chosen container, records payment or credit, updates the customer ledger and calculates profit."
+      <PageHeader kicker="Sales" title="New sale" blurb="One entry creates the invoice and updates stock, payment, ledger and profit."
         actions={<button className="btn btn-ghost" onClick={() => navigate('/sales')}>Cancel</button>} />
 
       <div style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0, 1fr) 340px', alignItems: 'start' }}>
@@ -278,15 +282,16 @@ export default function NewSalePage() {
             }>
             <div className="table-scroll">
               <table className="tbl compact">
-                <thead><tr><th>Product</th><th>Container</th><th className="n">Qty</th><th>Unit</th><th className="n">Rate</th><th className="n">Discount</th><th className="n">Tax %</th><th className="n">Total</th><th /></tr></thead>
+                <thead><tr><th className="sno">#</th><th>Product</th><th>Container</th><th className="n">Qty</th><th>Unit</th><th className="n">Rate</th><th className="n">Discount</th><th className="n">Tax %</th><th className="n">Total</th><th /></tr></thead>
                 <tbody>
                   {lines.map((l, i) => (
-                    <LineRow key={l.key} line={l} index={i} rows={rows} options={productOptions} type={type} onChange={(p) => setLine(l.key, p)}
+                    <LineRow key={l.key} offPage={paging.off(i)} line={l} index={i} rows={rows} options={productOptions} type={type} onChange={(p) => setLine(l.key, p)}
                       onRemove={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} removable={lines.length > 1} onQtyEnter={() => nextLine(i)} onBrowse={() => setBrowseRow(i)} />
                   ))}
                 </tbody>
               </table>
             </div>
+            <Pager paging={paging} />
             <div style={{ padding: 14 }}><button className="btn btn-secondary btn-sm" onClick={addLine}><Icon name="plus" size={15} /> Add item<Kbd>Alt+A</Kbd></button></div>
           </Card>
 

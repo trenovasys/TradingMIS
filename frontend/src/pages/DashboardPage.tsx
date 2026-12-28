@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Pager, usePaging } from '../components/Paging'
 import { Link, useNavigate } from 'react-router-dom'
 import { Api } from '../api/resources'
 import { useAuth } from '../auth/AuthContext'
@@ -16,6 +17,7 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: Api.dashboard })
+  const paging = usePaging('recent', data?.recent.length ?? 0)
   if (isLoading || !data) return <Loading />
 
   const hour = new Date().getHours()
@@ -27,7 +29,7 @@ export default function DashboardPage() {
       <PageHeader
         kicker="Overview"
         title={`${greet}, ${user?.fullName.split(' ')[0] ?? ''}`}
-        blurb="Where the business stands right now — sales, collections, stock and cash."
+        blurb="Sales, collections, stock and cash as of now."
         actions={
           <>
             {canEdit(user?.role, 'sales') && <button className="btn btn-primary" onClick={() => navigate('/sales/new')}><Icon name="plus" size={16} /> New sale</button>}
@@ -53,7 +55,7 @@ export default function DashboardPage() {
         {canView(user?.role, 'cash') && <Kpi label="Bank balance" value={`Rs ${compact(data.bankBalance)}`} sub={<Link to="/cash">Cash & bank →</Link>} icon="bank" tone="info" />}
       </div>
 
-      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
+      <div className="dash-split" style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
         <Card title="Sales — last 14 days" sub="Net sales by day, after returns">
           <BarChart data={data.salesTrend.map((d) => ({ label: d.day.slice(5), value: Number(d.sales) }))} />
         </Card>
@@ -77,22 +79,24 @@ export default function DashboardPage() {
 
       <Card title="Recent transactions" sub="Latest postings across stock, sales, payments and expenses" pad={false}>
         <div className="table-scroll">
-          <table className="tbl">
-            <thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Details</th><th className="n">Amount</th></tr></thead>
+          <table className="tbl stack">
+            <thead><tr><th className="sno">#</th><th>Date</th><th>Type</th><th>Reference</th><th>Details</th><th className="n">Amount</th></tr></thead>
             <tbody>
-              {data.recent.length === 0 && <tr><td colSpan={5}><div className="empty">Nothing posted yet — receive stock or make a sale to get started.</div></td></tr>}
+              {data.recent.length === 0 && <tr><td className="wide" colSpan={6}><div className="empty">Nothing posted yet — receive stock or make a sale to get started.</div></td></tr>}
               {data.recent.map((r, i) => (
-                <tr key={i}>
-                  <td>{fmtDate(r.day)}</td>
-                  <td><Badge tone={TYPE_TONE[r.type] ?? 'neutral'}>{titleCase(r.type)}</Badge></td>
-                  <td><b>{r.ref}</b></td>
-                  <td className="text-2">{r.narration}</td>
-                  <td className="n">{money(r.amount)}</td>
+                <tr key={i} className={paging.off(i)}>
+                  <td className="sno" data-label="#">{i + 1}</td>
+                  <td data-label="Date">{fmtDate(r.day)}</td>
+                  <td data-label="Type"><Badge tone={TYPE_TONE[r.type] ?? 'neutral'}>{titleCase(r.type)}</Badge></td>
+                  <td data-label="Reference"><b>{r.ref}</b></td>
+                  <td data-label="Details" className="text-2">{r.narration}</td>
+                  <td data-label="Amount" className="n">{money(r.amount)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <Pager paging={paging} />
       </Card>
     </div>
   )

@@ -34,8 +34,8 @@ export default function ExpensesPage() {
   return (
     <div>
       <PageHeader kicker="Payments" title="Expenses & payments"
-        blurb="Every payment is tagged. Operating expenses reduce profit; non-operating payments (like customs duty on a container) only reduce cash or bank."
-        actions={canEdit(user?.role, 'expenses') && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record payment<Kbd>Alt+N</Kbd></button>} />
+        blurb="Operating expenses reduce profit; non-operating payments only reduce cash or bank."
+        actions={canEdit(user?.role, 'expenses') && <button title="Record payment" className="add-btn btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Record payment<Kbd>Alt+N</Kbd></button>} />
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Operating expenses" value={`Rs ${fmt(operating)}`} sub="Reduce profit — in the P&L" icon="receipt" tone="danger" />

@@ -19,8 +19,8 @@ export default function ReceivingPage() {
 
   return (
     <div>
-      <PageHeader kicker="Inventory" title="Stock receiving" blurb="Every container that arrives at the Lahore warehouse. Each product in a container is a batch carrying its own manually entered cost, and stock is sold container by container."
-        actions={canEdit(user?.role, 'receiving') && <button className="btn btn-primary" onClick={() => navigate('/receiving/new')}><Icon name="plus" size={16} /> Receive container<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Inventory" title="Stock receiving" blurb="Containers received; each product is a batch with its own cost."
+        actions={canEdit(user?.role, 'receiving') && <button title="Receive container" className="add-btn btn btn-primary" onClick={() => navigate('/receiving/new')}><Icon name="plus" size={16} /> Receive container<Kbd>Alt+N</Kbd></button>} />
       <DataTable<Shipment>
         searchable searchPlaceholder="Search container, receiving no., supplier or product…"
         rows={data ?? []} keyOf={(s) => s.id} onRowClick={(s) => navigate(`/shipments/${s.id}`)}

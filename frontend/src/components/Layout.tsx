@@ -161,6 +161,12 @@ export default function Layout() {
   const initials = (user?.fullName ?? '?').split(' ').map((p) => p[0]).slice(0, 2).join('')
 
   const [help, setHelp] = useState(false)
+  /** The side menu on small screens, where it slides over the page. */
+  const [menu, setMenu] = useState(false)
+  useEffect(() => { setMenu(false) }, [location.pathname])
+  /** On larger screens the menu can be narrowed to its icons; the choice is kept on this device. */
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('portside_menu') === 'collapsed')
+  useEffect(() => { localStorage.setItem('portside_menu', collapsed ? 'collapsed' : 'open') }, [collapsed])
 
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
   useHotkeys({
@@ -185,8 +191,12 @@ export default function Layout() {
   }, [navigate, user?.role])
 
   return (
-    <div className="shell">
-      <aside className="sidebar no-print">
+    <div className={`shell ${collapsed ? 'collapsed' : ''}`}>
+      <aside className={`sidebar no-print ${menu ? 'open' : ''}`} onClick={(e) => { if ((e.target as HTMLElement).closest('a, button')) setMenu(false) }}>
+        <button className="side-toggle" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}>
+          <Icon name="menu" size={18} />
+        </button>
         <div className="brand" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
           <BrandLockup size={36} dark />
           {settings.data?.['business.name'] && <div className="brand-sub">{settings.data['business.name']}</div>}
@@ -199,9 +209,9 @@ export default function Layout() {
             <div key={g.group} className="nav-group">
               <div className="nav-title">{g.group}</div>
               {items.map((it) => (
-                <NavLink key={it.to} to={it.to} end={it.to === '/' || it.to === '/reports'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+                <NavLink key={it.to} to={it.to} end={it.to === '/' || it.to === '/reports'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')} title={it.label}>
                   <Icon name={it.icon} size={18} />
-                  {it.label}
+                  <span className="nav-label">{it.label}</span>
                 </NavLink>
               ))}
             </div>
@@ -209,27 +219,29 @@ export default function Layout() {
         })}
 
         <div className="side-foot">
-          <button className="nav-link" style={{ width: '100%', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }} onClick={() => setHelp(true)}>
-            <Icon name="info" size={18} /> Shortcuts<Kbd>?</Kbd>
+          <button className="nav-link" style={{ width: '100%', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }} onClick={() => setHelp(true)} title="Shortcuts">
+            <Icon name="info" size={18} /> <span className="nav-label">Shortcuts<Kbd>?</Kbd></span>
           </button>
           <button className="nav-link" style={{ width: '100%', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}
-            onClick={() => { logout(); navigate('/login') }}>
-            <Icon name="logout" size={18} /> Sign out
+            title="Sign out" onClick={() => { logout(); navigate('/login') }}>
+            <Icon name="logout" size={18} /> <span className="nav-label">Sign out</span>
           </button>
-          <div style={{ padding: '14px 10px 0', marginTop: 10, borderTop: '1px solid rgba(255,255,255,.07)' }}><PoweredBy dark size={11} /></div>
+          <div className="side-credit" style={{ padding: '14px 10px 0', marginTop: 10, borderTop: '1px solid rgba(255,255,255,.07)' }}><PoweredBy dark size={11} /></div>
         </div>
       </aside>
+      {menu && <div className="side-backdrop no-print" onClick={() => setMenu(false)} />}
 
       <div className="main">
         <header className="topbar no-print">
+          <button className="btn btn-ghost btn-icon menu-btn" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu}><Icon name="menu" size={20} /></button>
           <GlobalSearch />
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div className="muted" style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="muted top-date" style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Icon name="clock" size={15} /> {fmtDate(today())}
             </div>
-            <div className="user-chip">
+            <div className="user-chip" title={user ? `${user.fullName} (${user.role.replace('_', ' ').toLowerCase()})` : undefined}>
               <div className="avatar">{initials}</div>
-              <div style={{ lineHeight: 1.2, paddingRight: 8 }}>
+              <div className="user-name" style={{ lineHeight: 1.2, paddingRight: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 650 }}>{user?.fullName}</div>
                 <div className="muted" style={{ fontSize: 11 }}>{user?.role.replace('_', ' ').toLowerCase()}</div>
               </div>

@@ -42,8 +42,8 @@ export default function ReturnsPage() {
 
   return (
     <div>
-      <PageHeader kicker="Sales" title="Sales returns" blurb="Returned goods go back to the batch they came from. The customer’s balance, sales figures and profit are adjusted, and the history is kept here."
-        actions={canEdit(user?.role, 'returns') && <button className="btn btn-primary" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> New return<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Sales" title="Sales returns" blurb="Returned goods go back to their batch; balances and profit are adjusted."
+        actions={canEdit(user?.role, 'returns') && <button title="New return" className="add-btn btn btn-primary" onClick={() => setPicking(true)}><Icon name="plus" size={16} /> New return<Kbd>Alt+N</Kbd></button>} />
       <Banner icon="info">To return items, find the original invoice, then choose the quantities coming back.</Banner>
       <div style={{ height: 16 }} />
       <DataTable<SaleReturn>

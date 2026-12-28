@@ -8,6 +8,7 @@ import { reportDef } from '../lib/reports'
 import { fmtDate, money, pct, qty, today, fmt } from '../lib/format'
 import DateRange, { presetRange, type Range } from './DateRange'
 import Icon from './Icon'
+import { Pager, usePaging } from './Paging'
 import { PortsideTrenovaMark, PrintCredit } from './Brand'
 import { Banner, Loading } from './ui'
 
@@ -96,6 +97,11 @@ export default function ReportView({ code, initialId, lockPick, embedded, initia
   const loading = query.isLoading
   const error = query.error
 
+  // In a statement (Profit & Loss, balance sheet) headings and totals carry a style and no serial number.
+  let serial = 0
+  const serials = (shown?.rows ?? []).map((r) => (!r._style || r._style === 'line' ? ++serial : ''))
+  const paging = usePaging(`report:${code}`, shown?.rows.length ?? 0, `${code} ${JSON.stringify(params)}`)
+
   const periodLabel = def?.filter === 'range' ? `${fmtDate(range.from)} – ${fmtDate(range.to)}` : def?.filter === 'asof' ? `As of ${fmtDate(range.to)}` : ''
 
   return (
@@ -155,16 +161,17 @@ export default function ReportView({ code, initialId, lockPick, embedded, initia
             </div>
           )}
           <div className="table-scroll">
-            <table className="tbl compact">
+            <table className="tbl compact stack">
               <thead>
-                <tr>{shown.columns.map((c) => <th key={c.key} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>{c.label}</th>)}</tr>
+                <tr><th className="sno">#</th>{shown.columns.map((c) => <th key={c.key} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>{c.label}</th>)}</tr>
               </thead>
               <tbody>
-                {shown.rows.length === 0 && <tr><td colSpan={shown.columns.length}><div className="empty">No data for this selection.</div></td></tr>}
+                {shown.rows.length === 0 && <tr><td className="wide" colSpan={shown.columns.length + 1}><div className="empty">No data for this selection.</div></td></tr>}
                 {shown.rows.map((r, i) => (
-                  <tr key={i} className={r._style ? `st-${String(r._style)}` : ''}>
+                  <tr key={i} className={`${r._style ? `st-${String(r._style)}` : ''} ${paging.off(i)}`}>
+                    <td className="sno" data-label={serials[i] ? '#' : undefined}>{serials[i]}</td>
                     {shown.columns.map((c) => (
-                      <td key={c.key} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>{cell(c, r[c.key])}</td>
+                      <td key={c.key} data-label={c.label} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>{cell(c, r[c.key])}</td>
                     ))}
                   </tr>
                 ))}
@@ -172,8 +179,9 @@ export default function ReportView({ code, initialId, lockPick, embedded, initia
               {shown.rows.length > 0 && shown.columns.some((c, i) => i > 0 && c.key in (shown.totals ?? {})) && (
                 <tfoot>
                   <tr>
+                    <td className="sno" />
                     {shown.columns.map((c, i) => (
-                      <td key={c.key} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>
+                      <td key={c.key} data-label={c.label} className={['money', 'qty', 'int', 'pct'].includes(c.type) ? 'n' : ''}>
                         {i === 0 ? 'Total' : c.key in shown.totals ? cell(c, shown.totals[c.key]) : ''}
                       </td>
                     ))}
@@ -182,6 +190,7 @@ export default function ReportView({ code, initialId, lockPick, embedded, initia
               )}
             </table>
           </div>
+          <Pager paging={paging} />
         </div>
       )}
       {shown && <div className="print-only"><PrintCredit /></div>}

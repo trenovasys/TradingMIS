@@ -9,6 +9,7 @@ import Combobox from '../components/Combobox'
 import ProductBrowser from '../components/ProductBrowser'
 import { Banner, Card, Field, Kbd, Loading, PageHeader } from '../components/ui'
 import { enterTo, focusCell } from '../lib/focus'
+import { Pager, usePaging } from '../components/Paging'
 import { useHotkeys } from '../lib/hotkeys'
 import { fmt, money, round2, today, toNum } from '../lib/format'
 import { useAction } from '../lib/useAction'
@@ -35,6 +36,7 @@ export default function ReceivingFormPage() {
   const [docs, setDocs] = useState<File[]>([])
   const [browseRow, setBrowseRow] = useState<number | null>(null)
   const [maxed, setMaxed] = useState(false)
+  const paging = usePaging('receiving-lines', lines.length, '', true)
 
   const productById = (id: string): Product | undefined => products.data?.find((r) => String(r.product.id) === id)?.product
   const total = lines.reduce((s, l) => s + round2(toNum(l.qty) * toNum(l.unitCost)), 0)
@@ -99,7 +101,7 @@ export default function ReceivingFormPage() {
 
   return (
     <div>
-      <PageHeader kicker="Inventory · Stock receiving" title="Receive container" blurb="Record a container arriving at the warehouse; every product in it becomes a batch of that container. Stock increases as soon as you save. Enter the final cost yourself — import costing is handled outside this system."
+      <PageHeader kicker="Inventory · Stock receiving" title="Receive container" blurb="Each product becomes a batch of this container. Enter the final cost yourself."
         actions={<button className="btn btn-ghost" onClick={() => navigate('/receiving')}>Cancel</button>} />
 
       <div className="section-gap">
@@ -132,14 +134,15 @@ export default function ReceivingFormPage() {
           </div>}>
           <div className="table-scroll">
             <table className="tbl">
-              <thead><tr><th style={{ minWidth: 260 }}>Product</th><th style={{ width: 150 }}>Batch no.</th><th style={{ width: 120 }} className="n">Quantity</th><th style={{ width: 130 }}>Unit</th><th style={{ width: 150 }} className="n">Final cost / unit</th><th className="n" style={{ width: 140 }}>Line total</th><th style={{ width: 44 }} /></tr></thead>
+              <thead><tr><th className="sno">#</th><th style={{ minWidth: 260 }}>Product</th><th style={{ width: 150 }}>Batch no.</th><th style={{ width: 120 }} className="n">Quantity</th><th style={{ width: 130 }}>Unit</th><th style={{ width: 150 }} className="n">Final cost / unit</th><th className="n" style={{ width: 140 }}>Line total</th><th style={{ width: 44 }} /></tr></thead>
               <tbody>
                 {lines.map((l, i) => {
                   const p = productById(l.productId)
                   const unitOptions = p ? [p.baseUnit, ...p.units.map((u) => u.unit)] : []
                   const factor = p && l.unitId ? (p.units.find((u) => String(u.unit.id) === l.unitId)?.factor ?? 1) : 1
                   return (
-                    <tr key={i}>
+                    <tr key={i} className={paging.off(i)}>
+                      <td className="sno">{i + 1}</td>
                       <td>
                         <Combobox small options={productOptions} value={l.productId} placeholder="Type code or name…  (F4 = all)" data={{ r: i, f: 'product' }}
                           onChange={(v) => setLine(i, { productId: v, unitId: '' })} onPicked={() => focusCell(i, 'qty')} onBrowse={() => setBrowseRow(i)} />
@@ -160,9 +163,10 @@ export default function ReceivingFormPage() {
                   )
                 })}
               </tbody>
-              <tfoot><tr><td colSpan={5}>Shipment value</td><td className="n">{money(total)}</td><td /></tr></tfoot>
+              <tfoot><tr><td colSpan={6}>Shipment value</td><td className="n">{money(total)}</td><td /></tr></tfoot>
             </table>
           </div>
+          <Pager paging={paging} />
           <div style={{ padding: 14 }}><button className="btn btn-secondary btn-sm" onClick={addLine}><Icon name="plus" size={15} /> Add product line<Kbd>Alt+A</Kbd></button></div>
         </Card>
 

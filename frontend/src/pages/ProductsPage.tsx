@@ -70,8 +70,8 @@ export default function ProductsPage() {
 
   return (
     <div>
-      <PageHeader kicker="Inventory" title="Products" blurb="The product master: codes, units and conversions, prices and minimum stock. Cost is entered per batch when stock is received."
-        actions={editable && <button className="btn btn-primary" onClick={openNew}><Icon name="plus" size={16} /> New product<Kbd>Alt+N</Kbd></button>} />
+      <PageHeader kicker="Inventory" title="Products" blurb="Codes, units, prices and minimum stock. Cost is entered when stock is received."
+        actions={editable && <button title="New product" className="add-btn btn btn-primary" onClick={openNew}><Icon name="plus" size={16} /> New product<Kbd>Alt+N</Kbd></button>} />
 
       <DataTable<ProductRow>
         searchable searchPlaceholder="Search name, code, brand or category…"
